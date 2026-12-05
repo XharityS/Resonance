@@ -57,7 +57,7 @@ private fun databasePath(): Path {
 }
 
 fun main() {
-    configureDesktopRenderer()
+    configureDesktopRuntime()
     runDesktop()
 }
 
@@ -93,7 +93,6 @@ private fun runDesktop() = application {
                 }
             } else false
         }) {
-        RedrawOnWaylandResize(window)
         EchoTypography {
             val current = controller
             if (current == null) {

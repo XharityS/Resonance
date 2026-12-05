@@ -23,6 +23,7 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.sqlite.driver)
+                implementation(libs.jna)
             }
         }
         val desktopTest by getting {
@@ -47,7 +48,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Msi)
             packageName = "echostats"
-            packageVersion = "0.1.1"
+            packageVersion = "0.1.2"
             modules("java.sql", "jdk.unsupported")
         }
     }
