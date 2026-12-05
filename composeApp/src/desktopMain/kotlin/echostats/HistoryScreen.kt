@@ -58,11 +58,11 @@ internal fun HistoryScreen(state: AppState, controller: AppController, window: W
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 570.dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            EchoField(search, stringResource(Res.string.search), Modifier.fillMaxWidth()) { search = it }
+            EchoField(search, stringResource(Res.string.search), Modifier.fillMaxWidth(), icon = Res.drawable.lucide_search) { search = it }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 EchoButton(if (oldest) "Oldest first" else "Newest first") { oldest = !oldest }
                 if (!compact) EchoButton("Columns") { editColumns = true }
-                EchoButton("Export filtered JSON", enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
+                EchoButton("Export filtered JSON", icon = Res.drawable.lucide_download, enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
                     chooseDestination(window, "echostats-history.json")?.let { controller.export(it, filters) }
                 }
             }
@@ -93,9 +93,9 @@ internal fun HistoryScreen(state: AppState, controller: AppController, window: W
                     }
                     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EchoButton("Previous", enabled = page > 0) { page-- }
+                        EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
                         Txt("Page ${page + 1} of ${((data.total + 79) / 80).coerceAtLeast(1)}", 12, muted = true)
-                        EchoButton("Next", enabled = (page + 1) * 80L < data.total) { page++ }
+                        EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, enabled = (page + 1) * 80L < data.total) { page++ }
                     }
                 }
             }

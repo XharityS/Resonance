@@ -3,7 +3,7 @@
 The first release covers the local desktop workflow from Spotify import through persistent analytics and playback detail.
 
 - [ ] Android target, Storage Access Framework integration, bottom navigation, and device testing.
-- [ ] Windows native installer and Wayland session verification. Evaluate macOS packaging.
+- [ ] Windows native installer verification and testing across additional Wayland compositors and GPU drivers. Evaluate macOS packaging.
 - [ ] Complete Compose Resources localization of analytical screens, dialogs and settings. Add plural resources and explicit language selection.
 - [ ] Database restore interface, user-selected event export, and richer history sorting and contextual actions.
 - [ ] Calendar and seasonal visualizations, additional chart types and keyboard chart navigation, and a complete EchoUI component library.

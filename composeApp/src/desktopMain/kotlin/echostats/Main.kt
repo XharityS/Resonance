@@ -1,8 +1,15 @@
 package echostats
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,7 +17,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -44,7 +56,12 @@ private fun databasePath(): Path {
     return base.resolve("EchoStats/history.db")
 }
 
-fun main() = application {
+fun main() {
+    configureDesktopRenderer()
+    runDesktop()
+}
+
+private fun runDesktop() = application {
     var controller by remember { mutableStateOf<AppController?>(null) }
     var failure by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -76,6 +93,7 @@ fun main() = application {
                 }
             } else false
         }) {
+        RedrawOnWaylandResize(window)
         EchoTypography {
             val current = controller
             if (current == null) {
@@ -107,6 +125,22 @@ internal fun screenLabel(screen: Screen): String = stringResource(when (screen) 
     Screen.Settings -> Res.string.settings
 })
 
+private val Screen.icon get() = when (this) {
+    Screen.Overview -> Res.drawable.lucide_layout_dashboard
+    Screen.Artists -> Res.drawable.lucide_users_round
+    Screen.Tracks -> Res.drawable.lucide_music
+    Screen.Albums -> Res.drawable.lucide_album
+    Screen.Activity -> Res.drawable.lucide_activity
+    Screen.Patterns -> Res.drawable.lucide_audio_waveform
+    Screen.Discovery -> Res.drawable.lucide_compass
+    Screen.Sessions -> Res.drawable.lucide_clock_3
+    Screen.Devices -> Res.drawable.lucide_monitor_smartphone
+    Screen.Compare -> Res.drawable.lucide_arrow_left_right
+    Screen.History -> Res.drawable.lucide_history
+    Screen.Wrapped -> Res.drawable.lucide_sparkles
+    Screen.Settings -> Res.drawable.lucide_settings
+}
+
 @Composable
 internal fun periodLabel(period: Period): String = when (period) {
     Period.AllTime -> stringResource(Res.string.all_time)
@@ -135,36 +169,48 @@ private fun EchoApp(controller: AppController, window: AwtWindow) {
     val library = (state.library as? Load.Data)?.value
     CompositionLocalProvider(Echo provides colors, Motion provides prefs.animate) {
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
-            val narrow = maxWidth < 750.dp
-            val wide = maxWidth >= 1050.dp
+            val narrow = maxWidth < 690.dp
+            val automaticRail = maxWidth < 990.dp
             Row(Modifier.fillMaxSize()) {
-                if (!narrow) Sidebar(state, controller, collapsed = prefs.collapsed)
+                if (!narrow) Sidebar(
+                    state, controller, collapsed = automaticRail || prefs.collapsed,
+                    showCollapse = !automaticRail
+                )
                 Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (narrow) 16.dp else 30.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(top = if (prefs.compact) 12.dp else 24.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(top = if (prefs.compact) 12.dp else 22.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (narrow) {
                             val labels = Screen.entries.associateWith { screenLabel(it) }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 EchoLogo(Modifier.size(32.dp))
-                                EchoMenu(labels.getValue(state.route.screen), Screen.entries, labels::getValue, controller::navigate)
+                                Txt("EchoStats", 16, Modifier.weight(1f), weight = FontWeight.SemiBold)
+                                EchoMenu(stringResource(Res.string.navigation), Screen.entries, labels::getValue,
+                                    icon = Res.drawable.lucide_menu, onPick = controller::navigate)
                             }
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (state.routes.size > 1) EchoButton("‹ " + stringResource(Res.string.back)) { controller.back() }
-                            Txt(state.route.entity?.name ?: screenLabel(state.route.screen), if (wide) 34 else 24,
+                            if (state.routes.size > 1) EchoButton(
+                                stringResource(Res.string.back), icon = Res.drawable.lucide_arrow_left,
+                                iconOnly = narrow, onClick = controller::back
+                            )
+                            Txt(state.route.entity?.name ?: screenLabel(state.route.screen), if (narrow) 26 else 34,
                                 Modifier.weight(1f), weight = FontWeight.SemiBold, lines = 1)
-                            EchoButton(if (narrow) "Import" else stringResource(Res.string.import_data),
-                                primary = true, enabled = state.importing == ImportStage.Closed, onClick = controller::showImport)
+                            EchoButton(stringResource(Res.string.import_data), primary = true,
+                                icon = Res.drawable.lucide_upload, iconOnly = narrow,
+                                enabled = state.importing == ImportStage.Closed, onClick = controller::showImport)
                         }
-                        if (library?.count != null && library.count > 0 && state.route.screen != Screen.Settings) {
+                        if (library != null && library.count > 0 && state.route.screen != Screen.Settings) {
                             val labels = Period.entries.associateWith { periodLabel(it) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (state.route.screen != Screen.Compare) EchoMenu(if (state.period == Period.Custom) state.customRange.label() else labels.getValue(state.period),
-                                    Period.entries, labels::getValue) {
-                                    if (it == Period.Custom) editPeriod = true else controller.period(it)
+                                if (state.route.screen != Screen.Compare) {
+                                    val period = if (state.period == Period.Custom) state.customRange.label() else labels.getValue(state.period)
+                                    EchoMenu(period, Period.entries, labels::getValue, icon = Res.drawable.lucide_calendar_days) {
+                                        if (it == Period.Custom) editPeriod = true else controller.period(it)
+                                    }
                                 }
-                                EchoButton(stringResource(Res.string.filters),
+                                EchoButton(stringResource(Res.string.filters), icon = Res.drawable.lucide_sliders_horizontal,
                                     selected = state.filters != Filters()) { editFilters = true }
                             }
                         }
@@ -174,18 +220,23 @@ private fun EchoApp(controller: AppController, window: AwtWindow) {
                         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp))
                             .background(colors.accentSurface).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Txt(notice, modifier = Modifier.weight(1f))
-                            EchoButton(stringResource(Res.string.close)) { controller.message(null) }
+                            EchoButton(stringResource(Res.string.close), icon = Res.drawable.lucide_x, iconOnly = true) {
+                                controller.message(null)
+                            }
                         }
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        when {
-                            state.route.screen == Screen.Settings -> SettingsPage(state, controller, window)
-                            state.library is Load.Failed -> Failure((state.library as Load.Failed).message)
-                            library == null -> Loading()
-                            library.count == 0L -> Onboarding(controller)
-                            state.route.screen == Screen.History -> HistoryScreen(state, controller, window)
-                            state.route.screen == Screen.Compare -> CompareScreen(state, controller)
-                            else -> AnalysisScreen(state, controller, wide)
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                        val wide = maxWidth >= 820.dp
+                        EchoEntrance(state.route, Modifier.fillMaxSize()) {
+                            when {
+                                state.route.screen == Screen.Settings -> SettingsPage(state, controller, window)
+                                state.library is Load.Failed -> Failure((state.library as Load.Failed).message)
+                                library == null -> Loading()
+                                library.count == 0L -> Onboarding(controller)
+                                state.route.screen == Screen.History -> HistoryScreen(state, controller, window)
+                                state.route.screen == Screen.Compare -> CompareScreen(state, controller)
+                                else -> AnalysisScreen(state, controller, wide)
+                            }
                         }
                     }
                 }
@@ -204,76 +255,91 @@ private fun EchoApp(controller: AppController, window: AwtWindow) {
 }
 
 @Composable
-private fun Sidebar(state: AppState, controller: AppController, collapsed: Boolean) {
+private fun Sidebar(state: AppState, controller: AppController, collapsed: Boolean, showCollapse: Boolean) {
     var libraryOpen by remember { mutableStateOf(true) }
     var analyticsOpen by remember { mutableStateOf(true) }
     Column(
-        Modifier.width(if (collapsed) 84.dp else 222.dp).fillMaxHeight().background(Echo.current.surface)
-            .verticalScroll(rememberScrollState()).padding(horizontal = if (collapsed) 8.dp else 14.dp, vertical = 23.dp),
+        Modifier.width(if (collapsed) 72.dp else 222.dp).fillMaxHeight().background(Echo.current.surface)
+            .verticalScroll(rememberScrollState()).padding(horizontal = if (collapsed) 10.dp else 14.dp, vertical = 23.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Row(Modifier.padding(start = 4.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 19.dp, start = if (collapsed) 0.dp else 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp, if (collapsed) Alignment.CenterHorizontally else Alignment.Start)) {
             EchoLogo()
-            if (!collapsed) Column {
-                Txt("EchoStats", 22, weight = FontWeight.SemiBold)
-                Txt("PERSONAL MUSIC ANALYTICS", 9, muted = true, weight = FontWeight.SemiBold)
-            }
+            if (!collapsed) Txt("EchoStats", 22, weight = FontWeight.SemiBold)
         }
-        NavItem(Screen.Overview, "◫", state, collapsed, controller)
+        NavItem(Screen.Overview, state, collapsed, controller)
         if (!collapsed) NavGroup(stringResource(Res.string.library_group), libraryOpen) { libraryOpen = !libraryOpen }
         if (libraryOpen || collapsed) {
-            NavItem(Screen.Artists, "◉", state, collapsed, controller)
-            NavItem(Screen.Tracks, "♪", state, collapsed, controller)
-            NavItem(Screen.Albums, "▣", state, collapsed, controller)
+            for (screen in listOf(Screen.Artists, Screen.Tracks, Screen.Albums)) {
+                NavItem(screen, state, collapsed, controller)
+            }
         }
         if (!collapsed) NavGroup(stringResource(Res.string.analytics_group), analyticsOpen) { analyticsOpen = !analyticsOpen }
         if (analyticsOpen || collapsed) {
-            NavItem(Screen.Activity, "▥", state, collapsed, controller)
-            NavItem(Screen.Patterns, "≈", state, collapsed, controller)
-            NavItem(Screen.Discovery, "◇", state, collapsed, controller)
-            NavItem(Screen.Sessions, "◷", state, collapsed, controller)
-            NavItem(Screen.Devices, "▱", state, collapsed, controller)
-            NavItem(Screen.Compare, "⇄", state, collapsed, controller)
+            for (screen in listOf(Screen.Activity, Screen.Patterns, Screen.Discovery, Screen.Sessions, Screen.Devices, Screen.Compare)) {
+                NavItem(screen, state, collapsed, controller)
+            }
         }
         Spacer(Modifier.height(9.dp))
-        NavItem(Screen.History, "☷", state, collapsed, controller)
-        NavItem(Screen.Wrapped, "✦", state, collapsed, controller)
-        NavItem(Screen.Settings, "⚙", state, collapsed, controller)
-        Spacer(Modifier.height(12.dp))
-        EchoButton(if (collapsed) "»" else "«  Collapse sidebar", Modifier.fillMaxWidth()) {
-            controller.preferences(state.preferences.copy(collapsed = !collapsed))
+        for (screen in listOf(Screen.History, Screen.Wrapped, Screen.Settings)) {
+            NavItem(screen, state, collapsed, controller)
+        }
+        if (showCollapse) {
+            Spacer(Modifier.height(12.dp))
+            EchoButton(
+                stringResource(if (collapsed) Res.string.expand_sidebar else Res.string.collapse_sidebar),
+                Modifier.fillMaxWidth(),
+                icon = if (collapsed) Res.drawable.lucide_panel_left_open else Res.drawable.lucide_panel_left_close,
+                iconOnly = collapsed
+            ) { controller.preferences(state.preferences.copy(collapsed = !collapsed)) }
         }
     }
 }
 
 @Composable
 private fun NavGroup(title: String, open: Boolean, toggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable(onClick = toggle).padding(horizontal = 10.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        Txt(title, 10, muted = true, weight = FontWeight.Bold)
-        Txt(if (open) "−" else "+", 11, muted = true)
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(10.dp))
+        .clickable(role = Role.Button, onClick = toggle).padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Txt(title, 11, muted = true, weight = FontWeight.SemiBold)
+        LucideIcon(if (open) Res.drawable.lucide_chevron_up else Res.drawable.lucide_chevron_down, size = 14.dp)
     }
 }
 
 @Composable
-private fun NavItem(screen: Screen, symbol: String, state: AppState, collapsed: Boolean, controller: AppController) {
+private fun NavItem(screen: Screen, state: AppState, collapsed: Boolean, controller: AppController) {
     val selected = state.route.screen == screen
     val colors = Echo.current
-    Row(Modifier.fillMaxWidth().height(37.dp).clip(RoundedCornerShape(11.dp))
-        .background(if (selected) colors.accentSurface else colors.surface)
-        .clickable(onClickLabel = screenLabel(screen)) { controller.navigate(screen) }
+    val label = screenLabel(screen)
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val background by animateColorAsState(
+        when {
+            selected -> colors.accentSurface
+            hovered -> colors.secondary
+            else -> Color.Transparent
+        }, animationSpec = if (Motion.current) tween(170) else snap(), label = "navigation highlight"
+    )
+    val shape = RoundedCornerShape(12.dp)
+    Row(Modifier.fillMaxWidth().height(40.dp).clip(shape).background(background)
+        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
+        .then(if (collapsed) Modifier.semantics { contentDescription = label } else Modifier)
+        .clickable(interactionSource = interaction, indication = null, role = Role.Button) { controller.navigate(screen) }
         .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Txt(symbol, 17, Modifier.width(22.dp), color = colors.accent)
-        if (!collapsed) Txt(screenLabel(screen), 13, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        horizontalArrangement = Arrangement.spacedBy(10.dp, if (collapsed) Alignment.CenterHorizontally else Alignment.Start)) {
+        LucideIcon(screen.icon, color = if (selected) colors.accent else colors.muted)
+        if (!collapsed) Txt(label, 14, color = if (selected) colors.accent else colors.text,
+            weight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
 @Composable
 private fun Onboarding(controller: AppController) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Card(Modifier.widthIn(max = 730.dp).fillMaxWidth(), hero = true) {
+        Card(Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState()), hero = true) {
             EchoLogo(Modifier.size(58.dp))
             Spacer(Modifier.height(4.dp))
             Txt(stringResource(Res.string.onboarding_title), 38, weight = FontWeight.SemiBold)
@@ -281,8 +347,9 @@ private fun Onboarding(controller: AppController) {
             Spacer(Modifier.height(9.dp))
             Txt("In Spotify’s privacy settings, request Extended streaming history. When your export arrives, select the ZIP or the JSON files.", 14)
             Spacer(Modifier.height(5.dp))
-            EchoButton(stringResource(Res.string.import_data), primary = true, onClick = controller::showImport)
-            EchoButton(stringResource(Res.string.request_spotify)) {
+            EchoButton(stringResource(Res.string.import_data), primary = true, icon = Res.drawable.lucide_upload,
+                onClick = controller::showImport)
+            EchoButton(stringResource(Res.string.request_spotify), trailingIcon = Res.drawable.lucide_external_link) {
                 openLink("https://www.spotify.com/account/privacy/", controller)
             }
         }

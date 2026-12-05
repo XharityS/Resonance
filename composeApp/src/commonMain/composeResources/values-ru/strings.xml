@@ -30,4 +30,7 @@
     <string name="qualified">Прослушивания от 30 с</string>
     <string name="search">Поиск</string>
     <string name="all_time">За всё время</string>
+    <string name="navigation">Разделы</string>
+    <string name="expand_sidebar">Развернуть боковую панель</string>
+    <string name="collapse_sidebar">Свернуть боковую панель</string>
 </resources>

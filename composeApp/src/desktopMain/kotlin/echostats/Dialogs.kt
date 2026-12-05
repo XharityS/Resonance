@@ -43,8 +43,8 @@ internal fun ImportWizard(stage: ImportStage, controller: AppController, window:
                 Txt("Choose your Spotify export", 18, weight = FontWeight.SemiBold)
                 Txt("Select the downloaded ZIP, one or more JSON files, or a folder containing your exports.", muted = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    EchoButton("Select files", primary = true) { controller.preview(chooseImport(window, false)) }
-                    EchoButton("Select folder") { controller.preview(chooseImport(window, true)) }
+                    EchoButton("Select files", primary = true, icon = Res.drawable.lucide_upload) { controller.preview(chooseImport(window, false)) }
+                    EchoButton("Select folder", icon = Res.drawable.lucide_folder_open) { controller.preview(chooseImport(window, true)) }
                 }
             }
             is ImportStage.Reading -> {

@@ -1,14 +1,20 @@
 package echostats
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -20,21 +26,32 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import echostats.resources.Res
-import echostats.resources.inter
+import echostats.resources.*
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.painterResource
 
 enum class ThemeMode { System, Light, Dark }
 enum class Accent { Iris, Jade, Rose }
@@ -92,57 +109,123 @@ internal fun Txt(
 }
 
 @Composable
+internal fun LucideIcon(
+    icon: DrawableResource,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+    color: Color = Echo.current.muted
+) {
+    Image(painterResource(icon), contentDescription = null, modifier.size(size), colorFilter = ColorFilter.tint(color))
+}
+
+@Composable
+internal fun EchoEntrance(transitionKey: Any, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val animate = Motion.current
+    val progress = remember(transitionKey, animate) { Animatable(if (animate) 0f else 1f) }
+    val distance = with(LocalDensity.current) { 12.dp.toPx() }
+    LaunchedEffect(progress) {
+        if (animate) progress.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+    }
+    Box(modifier.graphicsLayer {
+        alpha = .35f + .65f * progress.value
+        translationY = distance * (1f - progress.value)
+    }, content = content)
+}
+
+@Composable
 internal fun EchoButton(
     label: String,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
     selected: Boolean = false,
     enabled: Boolean = true,
+    icon: DrawableResource? = null,
+    trailingIcon: DrawableResource? = null,
+    iconOnly: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = Echo.current
-    val hover = remember { MutableInteractionSource() }
-    val hovering by hover.collectIsHoveredAsState()
-    val background = when {
-        !enabled -> colors.secondary
-        primary -> if (hovering) colors.accent.copy(alpha = .87f) else colors.accent
-        selected -> colors.accentSurface
-        hovering -> colors.line
-        else -> colors.secondary
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val motion = Motion.current
+    val background by animateColorAsState(
+        when {
+            !enabled -> colors.secondary
+            primary -> if (hovered) colors.accent.copy(alpha = .85f) else colors.accent
+            selected -> colors.accentSurface
+            hovered || pressed -> colors.line
+            else -> colors.secondary
+        },
+        animationSpec = if (motion) tween(150) else snap(),
+        label = "button surface"
+    )
+    val scale by animateFloatAsState(
+        if (pressed && enabled && motion) .95f else 1f,
+        animationSpec = if (motion) tween(150) else snap(),
+        label = "button press"
+    )
+    val foreground = when {
+        !enabled -> colors.muted
+        primary -> colors.onAccent
+        selected -> colors.accent
+        else -> colors.text
     }
-    Box(modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(13.dp)).background(background)
-        .hoverable(hover, enabled).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-        .padding(horizontal = 13.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-        Txt(label, 13, weight = FontWeight.SemiBold, lines = 1,
-            color = if (!enabled) colors.muted else if (primary) colors.onAccent else if (selected) colors.accent else colors.text)
+    val shape = RoundedCornerShape(13.dp)
+    Row(modifier.heightIn(min = 40.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+        .clip(shape).background(background)
+        .then(if (focused) Modifier.border(2.dp, if (primary) foreground else colors.accent, shape) else Modifier)
+        .then(if (iconOnly) Modifier.semantics { contentDescription = label } else Modifier)
+        .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
+        if (icon != null) LucideIcon(icon, size = 16.dp, color = foreground)
+        if (!iconOnly) Txt(label, 13, weight = FontWeight.SemiBold, lines = 1, color = foreground)
+        if (trailingIcon != null) LucideIcon(trailingIcon, size = 15.dp, color = foreground)
     }
 }
 
 @Composable
-internal fun EchoField(value: String, hint: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+internal fun EchoField(
+    value: String, hint: String, modifier: Modifier = Modifier, icon: DrawableResource? = null,
+    onChange: (String) -> Unit
+) {
     val colors = Echo.current
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     BasicTextField(
         value, onChange, modifier.heightIn(min = 42.dp),
         textStyle = TextStyle(color = colors.text, fontSize = 14.sp, fontFamily = EchoFont.current),
-        singleLine = true, cursorBrush = SolidColor(colors.accent),
+        singleLine = true, cursorBrush = SolidColor(colors.accent), interactionSource = interaction,
         decorationBox = { input ->
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.secondary)
-                .border(1.dp, colors.line, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                if (value.isEmpty()) Txt(hint, muted = true, lines = 1)
-                input()
+            val shape = RoundedCornerShape(12.dp)
+            Row(Modifier.fillMaxWidth().clip(shape).background(colors.secondary)
+                .border(1.dp, if (focused) colors.accent else colors.line, shape).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) LucideIcon(icon, size = 16.dp)
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Txt(hint, muted = true, lines = 1)
+                    input()
+                }
             }
         }
     )
 }
 
 @Composable
-internal fun <T> EchoMenu(label: String, items: List<T>, describe: (T) -> String, onPick: (T) -> Unit) {
+internal fun <T> EchoMenu(
+    label: String, items: List<T>, describe: (T) -> String, icon: DrawableResource? = null,
+    onPick: (T) -> Unit
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        EchoButton(label + "  ▾") { open = true }
+        EchoButton(label, selected = open, icon = icon,
+            trailingIcon = if (open) Res.drawable.lucide_chevron_up else Res.drawable.lucide_chevron_down) { open = true }
+        val offset = with(LocalDensity.current) { 44.dp.roundToPx() }
         if (open) Popup(
             alignment = Alignment.TopStart,
-            offset = androidx.compose.ui.unit.IntOffset(0, 40),
+            offset = androidx.compose.ui.unit.IntOffset(0, offset),
             onDismissRequest = { open = false },
             properties = PopupProperties(focusable = true)
         ) {
@@ -187,14 +270,9 @@ internal fun Stat(label: String, value: String, modifier: Modifier = Modifier, f
 @Composable
 internal fun EchoLogo(modifier: Modifier = Modifier) {
     val colors = Echo.current
-    Canvas(modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(colors.logo)) {
-        val heights = listOf(.24f, .52f, .69f, .43f, .24f)
-        for ((i, h) in heights.withIndex()) {
-            val width = size.width * .072f
-            val height = size.height * h
-            drawRoundRect(colors.accent, Offset(size.width * (.205f + i * .13f), (size.height - height) / 2),
-                Size(width, height), CornerRadius(width / 2))
-        }
+    Box(modifier.size(42.dp).clip(RoundedCornerShape(percent = 30)).background(colors.logo),
+        contentAlignment = Alignment.Center) {
+        LucideIcon(Res.drawable.lucide_audio_lines, Modifier.fillMaxSize(.62f), color = colors.accent)
     }
 }
 
@@ -243,11 +321,23 @@ internal fun SeriesChart(
                     lineTo(positions.last().x, size.height)
                     close()
                 }
-                drawPath(area, colors.accent.copy(alpha = .11f))
-                positions.zipWithNext().forEach { (a, b) ->
-                    drawLine(colors.accent, a, b, strokeWidth = 2.5.dp.toPx())
+                drawPath(area, Brush.verticalGradient(
+                    0f to colors.accent.copy(alpha = .24f),
+                    1f to colors.accent.copy(alpha = .03f)
+                ))
+                val trace = Path().apply {
+                    moveTo(positions.first().x, positions.first().y)
+                    positions.drop(1).forEach { lineTo(it.x, it.y) }
                 }
-                selected?.let { drawCircle(colors.accent, 4.dp.toPx(), positions[it]) }
+                drawPath(trace, colors.accent, style = Stroke(
+                    width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round
+                ))
+                selected?.let {
+                    val point = positions[it]
+                    drawLine(colors.accent.copy(alpha = .3f), Offset(point.x, 0f), Offset(point.x, size.height))
+                    drawCircle(colors.accent, 6.dp.toPx(), point)
+                    drawCircle(colors.surface, 2.5.dp.toPx(), point)
+                }
             } else {
                 positions.forEachIndexed { index, p ->
                     val width = (step * .7f).coerceAtMost(34.dp.toPx())

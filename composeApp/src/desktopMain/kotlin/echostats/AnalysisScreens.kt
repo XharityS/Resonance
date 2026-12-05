@@ -157,6 +157,7 @@ private fun delta(now: Long, prior: Long?): String? = prior?.takeIf { it > 0 }?.
     (if (change > 0) "+" else "") + percent(change) + " vs prior period"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Bento(
     wide: Boolean,
@@ -164,12 +165,12 @@ private fun Bento(
     first: @Composable (Modifier) -> Unit,
     second: @Composable (Modifier) -> Unit
 ) {
-    if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        first(Modifier.weight(leftWeight))
-        second(Modifier.weight(1f))
-    } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        first(Modifier.fillMaxWidth())
-        second(Modifier.fillMaxWidth())
+    FlowRow(
+        Modifier.fillMaxWidth(), maxItemsInEachRow = if (wide) 2 else 1,
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        first(if (wide) Modifier.weight(leftWeight) else Modifier.fillMaxWidth())
+        second(if (wide) Modifier.weight(1f) else Modifier.fillMaxWidth())
     }
 }
 
@@ -231,7 +232,7 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EchoField(search, stringResource(Res.string.search), Modifier.weight(1f)) { search = it }
+            EchoField(search, stringResource(Res.string.search), Modifier.weight(1f), icon = Res.drawable.lucide_search) { search = it }
             EchoMenu(sort.label, Sort.entries.filter { dimension != Dimension.Track || it != Sort.Unique }, Sort::label) { sort = it }
         }
         Txt("${number(rows.size.toLong())} results", 12, muted = true)
@@ -422,8 +423,8 @@ private fun Discoveries(s: Summary, prefs: Preferences, controller: AppControlle
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EchoButton("Previous", enabled = page > 0) { page-- }
-            EchoButton("Next", enabled = (page + 1) * 20 < selected.size) { page++ }
+            EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
+            EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, enabled = (page + 1) * 20 < selected.size) { page++ }
         }
     }
 }
@@ -584,9 +585,9 @@ private fun WrappedScreen(s: Summary, prefs: Preferences) {
         if (prefs.animate) Crossfade(index, Modifier.weight(1f), animationSpec = tween(280), label = "Wrapped slides", content = slideContent)
         else Box(Modifier.weight(1f)) { slideContent(index) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            EchoButton("Previous", enabled = index > 0) { index-- }
+            EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = index > 0) { index-- }
             Txt("${index + 1} / ${slides.size}", muted = true)
-            EchoButton("Next", primary = true, enabled = index < slides.lastIndex) { index++ }
+            EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, primary = true, enabled = index < slides.lastIndex) { index++ }
         }
     }
 }

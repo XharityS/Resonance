@@ -30,4 +30,7 @@
     <string name="qualified">Qualified streams</string>
     <string name="search">Search</string>
     <string name="all_time">All time</string>
+    <string name="navigation">Navigate</string>
+    <string name="expand_sidebar">Expand sidebar</string>
+    <string name="collapse_sidebar">Collapse sidebar</string>
 </resources>

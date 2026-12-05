@@ -16,6 +16,8 @@ On Windows use `gradlew.bat`. The desktop distribution is written to `composeApp
 
 Linux Desktop is the primary target. A Windows JVM target and MSI configuration are included. See the roadmap for platform verification.
 
+On Linux with a Wayland session, the standard JDK desktop launcher uses XWayland. EchoStats defaults to Skiko’s software renderer for this session. You can override it with Skiko’s `SKIKO_RENDER_API` environment variable or the `skiko.renderApi` JVM property. The launcher preserves an explicitly supplied `sun.java2d.uiScale` JVM property on Linux.
+
 ## Import Spotify history
 
 1. Open [Spotify privacy settings](https://www.spotify.com/account/privacy/) and request **Extended streaming history**.

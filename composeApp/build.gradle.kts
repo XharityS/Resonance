@@ -47,7 +47,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Msi)
             packageName = "echostats"
-            packageVersion = "0.1.0"
+            packageVersion = "0.1.1"
             modules("java.sql", "jdk.unsupported")
         }
     }

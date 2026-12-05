@@ -77,7 +77,7 @@ internal fun SettingsPage(state: AppState, controller: AppController, window: Wi
             Card(Modifier.fillMaxWidth()) {
                 Txt("Privacy", 21, weight = FontWeight.SemiBold)
                 Txt("Imported records stay in your local database. No account, telemetry, or metadata service is required.")
-                Txt("About EchoStats 0.1.0", 17, weight = FontWeight.SemiBold)
+                Txt("About EchoStats 0.1.1", 17, weight = FontWeight.SemiBold)
                 EchoButton("Repository and documentation") { openLink("https://github.com/XharityS/Resonance", controller) }
             }
         }
