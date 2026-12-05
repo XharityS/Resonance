@@ -11,11 +11,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -356,22 +361,34 @@ internal fun SeriesChart(
 @Composable
 internal fun Heatmap(values: List<Long>, modifier: Modifier = Modifier) {
     val colors = Echo.current
+    val columns = 24
+    val rows = 7
+    val cellSize = 12.dp
+    val gap = 3.dp
+    val step = cellSize + gap
     val max = values.maxOrNull()?.coerceAtLeast(1) ?: 1L
     var index by remember(values) { mutableStateOf<Int?>(null) }
+    val scroll = rememberScrollState()
+    val drag = rememberDraggableState { scroll.dispatchRawDelta(-it) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(100.dp).heatPointer { index = it }) {
-            val width = size.width / 24
-            val height = size.height / 7
+        Canvas(
+            Modifier.draggable(drag, Orientation.Horizontal, enabled = scroll.maxValue > 0)
+                .horizontalScroll(scroll)
+                .size(step * columns - gap, step * rows - gap)
+                .heatPointer(cellSize, step, columns, rows) { index = it }
+        ) {
+            val side = cellSize.toPx()
+            val pitch = step.toPx()
             values.forEachIndexed { cell, amount ->
                 val strength = if (amount == 0L) 0f else (.18 + .82 * kotlin.math.sqrt(amount.toDouble() / max)).toFloat()
                 drawRoundRect(if (strength == 0f) colors.secondary else colors.accent.copy(alpha = strength),
-                    Offset(cell % 24 * width, cell / 24 * height), Size(width * .86f, height * .83f),
+                    Offset(cell % columns * pitch, cell / columns * pitch), Size(side, side),
                     CornerRadius(2.dp.toPx()))
             }
         }
         Txt(index?.let { cell ->
-            val day = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[cell / 24]
-            "$day ${cell % 24}:00 · ${values[cell] / 60_000} min"
+            val day = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[cell / columns]
+            "$day ${cell % columns}:00 · ${values[cell] / 60_000} min"
         } ?: "Monday to Sunday · 00:00–23:00", 12, muted = true)
     }
 }
