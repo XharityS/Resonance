@@ -1,0 +1,33 @@
+<resources>
+    <string name="overview">Overview</string>
+    <string name="artists">Artists</string>
+    <string name="tracks">Tracks</string>
+    <string name="albums">Albums</string>
+    <string name="activity">Activity</string>
+    <string name="patterns">Listening patterns</string>
+    <string name="discovery">Discovery</string>
+    <string name="sessions">Sessions</string>
+    <string name="devices">Devices</string>
+    <string name="compare">Compare</string>
+    <string name="history">History</string>
+    <string name="wrapped">Wrapped</string>
+    <string name="settings">Settings</string>
+    <string name="import_data">Import history</string>
+    <string name="onboarding_title">Your listening history, in focus.</string>
+    <string name="onboarding_message">Bring your Spotify Extended Streaming History to EchoStats to explore what you listen to and when. Your files stay on this device.</string>
+    <string name="request_spotify">Request your history from Spotify</string>
+    <string name="loading">Loading…</string>
+    <string name="empty">No playback matches this selection.</string>
+    <string name="library_group">LIBRARY</string>
+    <string name="analytics_group">ANALYTICS</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="filters">Filters</string>
+    <string name="period">Period</string>
+    <string name="total_time">Listening time</string>
+    <string name="playback_events">Playback events</string>
+    <string name="qualified">Qualified streams</string>
+    <string name="search">Search</string>
+    <string name="all_time">All time</string>
+</resources>

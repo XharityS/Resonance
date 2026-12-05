@@ -1,0 +1,5 @@
+[
+  {"ts":"2026-01-15T18:24:52Z","platform":"Android OS 15","ms_played":218000,"conn_country":"RU","master_metadata_track_name":"Ночной сигнал","master_metadata_album_artist_name":"North Window","master_metadata_album_album_name":"After Dark","spotify_track_uri":"spotify:track:signal","reason_start":"trackdone","reason_end":"trackdone","shuffle":false,"skipped":false,"offline":false,"ip_addr":"192.0.2.1"},
+  {"ts":"2026-01-15T18:25:10Z","platform":"Android OS 15","ms_played":0,"master_metadata_track_name":"Ночной сигнал","master_metadata_album_artist_name":"North Window","master_metadata_album_album_name":"After Dark","spotify_track_uri":"spotify:track:signal","skipped":null,"offline_timestamp":"2026-01-15"},
+  {"ts":"2026-01-16T19:00:00Z","platform":"web_player","ms_played":15000,"episode_name":"A conversation","episode_show_name":"Sound Check","spotify_episode_uri":"spotify:episode:test","skipped":true,"shuffle":true}
+]

@@ -1,0 +1,162 @@
+CREATE TABLE import_batch (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    imported_at INTEGER NOT NULL,
+    files INTEGER NOT NULL DEFAULT 0,
+    records INTEGER NOT NULL DEFAULT 0,
+    added INTEGER NOT NULL DEFAULT 0,
+    invalid INTEGER NOT NULL DEFAULT 0,
+    malformed_files INTEGER NOT NULL DEFAULT 0,
+    first_at INTEGER,
+    last_at INTEGER,
+    elapsed_ms INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE listening_event (
+    fingerprint TEXT NOT NULL,
+    occurrence INTEGER NOT NULL,
+    played_at INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL CHECK(duration_ms >= 0),
+    title TEXT,
+    artist TEXT,
+    album TEXT,
+    track_id TEXT,
+    artist_id TEXT,
+    album_id TEXT,
+    uri TEXT,
+    kind TEXT NOT NULL,
+    device TEXT,
+    country TEXT,
+    start_reason TEXT,
+    end_reason TEXT,
+    shuffle INTEGER,
+    skipped INTEGER,
+    offline INTEGER,
+    incognito INTEGER,
+    source TEXT NOT NULL,
+    batch_id INTEGER NOT NULL REFERENCES import_batch(id),
+    PRIMARY KEY (fingerprint, occurrence)
+);
+
+CREATE INDEX event_time ON listening_event(played_at, fingerprint, occurrence);
+CREATE INDEX event_artist ON listening_event(artist_id, played_at);
+CREATE INDEX event_track ON listening_event(track_id, played_at);
+CREATE INDEX event_album ON listening_event(album_id, played_at);
+CREATE INDEX event_device ON listening_event(device, played_at);
+CREATE INDEX event_source ON listening_event(source, played_at);
+CREATE INDEX event_kind ON listening_event(kind, played_at);
+CREATE INDEX event_country ON listening_event(country, played_at);
+
+CREATE TABLE preference (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+beginBatch:
+INSERT INTO import_batch(imported_at) VALUES (?);
+
+lastBatch:
+SELECT last_insert_rowid();
+
+finishBatch:
+UPDATE import_batch SET files = ?, records = ?, added = ?, invalid = ?, malformed_files = ?,
+    first_at = ?, last_at = ?, elapsed_ms = ? WHERE id = ?;
+
+insertEvent:
+INSERT OR IGNORE INTO listening_event VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+batches:
+SELECT * FROM import_batch ORDER BY id DESC;
+
+allCount:
+SELECT count(*) FROM listening_event;
+
+clearEvents:
+DELETE FROM listening_event;
+
+clearBatches:
+DELETE FROM import_batch;
+
+preferences:
+SELECT * FROM preference;
+
+savePreference:
+INSERT OR REPLACE INTO preference VALUES (?, ?);
+
+discoveries:
+SELECT 0 AS dimension, artist_id AS entity_id, min(artist) AS name, min(played_at) AS first_at
+FROM listening_event WHERE artist_id IS NOT NULL GROUP BY artist_id
+UNION ALL
+SELECT 1, track_id, min(title), min(played_at)
+FROM listening_event WHERE track_id IS NOT NULL GROUP BY track_id
+UNION ALL
+SELECT 2, album_id, min(album), min(played_at)
+FROM listening_event WHERE album_id IS NOT NULL GROUP BY album_id;
+
+countries:
+SELECT DISTINCT country FROM listening_event WHERE country IS NOT NULL ORDER BY country;
+
+filtered:
+SELECT * FROM listening_event
+WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs
+  AND (:artistId IS NULL OR artist_id = :artistId)
+  AND (:trackId IS NULL OR track_id = :trackId)
+  AND (:albumId IS NULL OR album_id = :albumId)
+  AND (:deviceName IS NULL OR device = :deviceName)
+  AND (:countryCode IS NULL OR country = :countryCode)
+  AND (:contentKind IS NULL OR kind = :contentKind)
+  AND (:shuffleFlag IS NULL OR shuffle = :shuffleFlag)
+  AND (:skippedFlag IS NULL OR skipped = :skippedFlag)
+  AND (:offlineFlag IS NULL OR offline = :offlineFlag)
+  AND (:incognitoFlag IS NULL OR incognito = :incognitoFlag)
+  AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
+ORDER BY played_at, fingerprint, occurrence;
+
+historyPage:
+SELECT * FROM listening_event
+WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs
+  AND (:artistId IS NULL OR artist_id = :artistId)
+  AND (:trackId IS NULL OR track_id = :trackId)
+  AND (:albumId IS NULL OR album_id = :albumId)
+  AND (:deviceName IS NULL OR device = :deviceName)
+  AND (:countryCode IS NULL OR country = :countryCode)
+  AND (:contentKind IS NULL OR kind = :contentKind)
+  AND (:shuffleFlag IS NULL OR shuffle = :shuffleFlag)
+  AND (:skippedFlag IS NULL OR skipped = :skippedFlag)
+  AND (:offlineFlag IS NULL OR offline = :offlineFlag)
+  AND (:incognitoFlag IS NULL OR incognito = :incognitoFlag)
+  AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
+ORDER BY played_at ASC, fingerprint ASC, occurrence ASC
+LIMIT :pageSize OFFSET :pageOffset;
+
+historyPageNewest:
+SELECT * FROM listening_event
+WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs
+  AND (:artistId IS NULL OR artist_id = :artistId)
+  AND (:trackId IS NULL OR track_id = :trackId)
+  AND (:albumId IS NULL OR album_id = :albumId)
+  AND (:deviceName IS NULL OR device = :deviceName)
+  AND (:countryCode IS NULL OR country = :countryCode)
+  AND (:contentKind IS NULL OR kind = :contentKind)
+  AND (:shuffleFlag IS NULL OR shuffle = :shuffleFlag)
+  AND (:skippedFlag IS NULL OR skipped = :skippedFlag)
+  AND (:offlineFlag IS NULL OR offline = :offlineFlag)
+  AND (:incognitoFlag IS NULL OR incognito = :incognitoFlag)
+  AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
+ORDER BY played_at DESC, fingerprint DESC, occurrence DESC
+LIMIT :pageSize OFFSET :pageOffset;
+
+filteredCount:
+SELECT count(*) FROM listening_event
+WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs
+  AND (:artistId IS NULL OR artist_id = :artistId)
+  AND (:trackId IS NULL OR track_id = :trackId)
+  AND (:albumId IS NULL OR album_id = :albumId)
+  AND (:deviceName IS NULL OR device = :deviceName)
+  AND (:countryCode IS NULL OR country = :countryCode)
+  AND (:contentKind IS NULL OR kind = :contentKind)
+  AND (:shuffleFlag IS NULL OR shuffle = :shuffleFlag)
+  AND (:skippedFlag IS NULL OR skipped = :skippedFlag)
+  AND (:offlineFlag IS NULL OR offline = :offlineFlag)
+  AND (:incognitoFlag IS NULL OR incognito = :incognitoFlag)
+  AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
+;

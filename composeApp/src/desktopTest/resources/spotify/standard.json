@@ -1,0 +1,6 @@
+[
+  {"endTime":"2026-01-14 08:15","artistName":"Circuit Lake","trackName":"Still Water","msPlayed":90000},
+  {"endTime":"2026-01-14 08:16","artistName":"Second Artist","trackName":"Still Water","msPlayed":12000},
+  {"endTime":"not a date","trackName":"Invalid","msPlayed":2000},
+  false
+]

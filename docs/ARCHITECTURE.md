@@ -1,0 +1,12 @@
+# Architecture
+
+`composeApp` uses Kotlin Multiplatform, Compose Foundation, Compose Resources, SQLDelight, kotlinx.serialization, kotlinx.datetime, and coroutines.
+
+- `commonMain/kotlin/echostats` contains domain types, calendar filters, the streaming analytics accumulator, and EchoUI.
+- `commonMain/sqldelight` defines the current SQLite schema, migration, and typed queries.
+- `desktopMain/kotlin/echostats` contains native file pickers, the streaming Spotify reader, the database repository, and Compose screens.
+- `desktopTest` verifies parsing, SQLite imports, duplicate handling, cancellation, migrations, date boundaries and analytical results against synthetic input.
+
+`AppController` receives UI actions and publishes immutable application state with StateFlow. Compose computes query keys from the current route, period, filters and data revision. Query state exposes loading, content and error results. A key change cancels the previous view request. The storage worker serializes database operations outside the UI thread.
+
+The SQLite cursor is consumed directly for analytics and export. The accumulator retains per-entity and calendar aggregates and a bounded list of recent sessions. History reads at most 80 rows per page. Pattern windows allocate entity-day aggregates only on the Listening patterns screen.

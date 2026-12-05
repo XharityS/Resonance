@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+**/build/
+.idea/
+local.properties
+*.db
+*.db-wal
+*.db-shm
+hs_err_pid*.log
+core.*
