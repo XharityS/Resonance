@@ -78,9 +78,9 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
                                         Screen.Overview -> Overview(dashboard, controller)
                                         Screen.Activity -> Activity(summary, wide)
                                         Screen.Patterns -> Patterns(summary, wide, controller)
-                                        Screen.Discovery -> Discoveries(summary, prefs, controller)
-                                        Screen.Sessions -> Sessions(summary, state, controller)
-                                        Screen.Devices -> Devices(summary, controller)
+                                        Screen.Discovery -> Discoveries(summary, prefs, controller, wide)
+                                        Screen.Sessions -> Sessions(summary, state, controller, wide)
+                                        Screen.Devices -> Devices(summary, controller, wide)
                                         else -> Unit
                                     }
                                 }
@@ -171,11 +171,29 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
             EchoField(search, stringResource(Res.string.search), Modifier.weight(1f), icon = Res.drawable.lucide_search) { search = it }
             EchoMenu(sort.label, Sort.entries.filter { dimension != Dimension.Track || it != Sort.Unique }, Sort::label) { sort = it }
         }
-        Txt("${number(rows.size.toLong())} results", 12, muted = true)
-        val maximum = remember(summary, dimension) { summary.ranks(dimension).maxOfOrNull { it.ms } }
-        LazyColumn(Modifier.fillMaxSize().clip(EchoShape.panel).background(Echo.current.surface),
+        val library = summary.ranks(dimension)
+        val maximum = library.firstOrNull()?.ms
+        if (rows.isEmpty()) {
+            Card(Modifier.fillMaxWidth()) { Txt("No matches for this search.", muted = true) }
+        } else LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).clip(EchoShape.panel).background(Echo.current.surface),
             verticalArrangement = Arrangement.spacedBy(if (prefs.compact) 0.dp else 3.dp),
-            contentPadding = PaddingValues(bottom = 25.dp)) {
+            contentPadding = PaddingValues(bottom = 8.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth().background(Echo.current.accentSurface).padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LucideIcon(when (dimension) {
+                        Dimension.Artist -> Res.drawable.lucide_users_round
+                        Dimension.Album -> Res.drawable.lucide_album
+                        Dimension.Track -> Res.drawable.lucide_music
+                        Dimension.Device -> Res.drawable.lucide_monitor_smartphone
+                    }, size = 24.dp, color = Echo.current.accent)
+                    Column {
+                        Txt(number(rows.size.toLong()), 28, weight = FontWeight.SemiBold, numeric = true)
+                        Txt(if (applied.isEmpty()) "${dimension.name.lowercase()}s in selection" else "matching ${dimension.name.lowercase()}s",
+                            13, muted = true)
+                    }
+                }
+            }
             itemsIndexed(rows, key = { _, rank -> rank.key }) { index, rank ->
                 Column(Modifier.padding(horizontal = 15.dp)) {
                     val metadata = listOfNotNull(rank.subtitle, when (sort) {
@@ -218,7 +236,7 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
                 }
             }, second = { modifier ->
                 Card(modifier) {
-                    Txt("Daily playback", 20, weight = FontWeight.SemiBold)
+                    SectionTitle("Daily playback", Res.drawable.lucide_activity)
                     SeriesChart(s.timeline, false, valueLabel = ::duration)
                 }
             })
@@ -226,8 +244,10 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
         item {
             if (entity.dimension == Dimension.Track || entity.dimension == Dimension.Device) {
                 Card(Modifier.fillMaxWidth()) {
-                    Txt("Playback behavior", 20, weight = FontWeight.SemiBold)
-                    Txt("Skip rate  ${percent(s.skipRate)}    Shuffle  ${percent(s.shuffleRate)}    Offline  ${percent(s.offlineRate)}")
+                    SectionTitle("Playback behavior", Res.drawable.lucide_sliders_horizontal)
+                    Fact("Skip rate", percent(s.skipRate))
+                    Fact("Shuffle", percent(s.shuffleRate))
+                    Fact("Offline", percent(s.offlineRate))
                     if (entity.dimension == Dimension.Track) {
                         s.startReasons.take(5).forEach { Txt("Started · ${it.label} · ${number(it.count)}", 12, muted = true) }
                         s.endReasons.take(5).forEach { Txt("Ended · ${it.label} · ${number(it.count)}", 12, muted = true) }
@@ -243,7 +263,7 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                Txt("Recent playback", 20, weight = FontWeight.SemiBold)
+                SectionTitle("Recent playback", Res.drawable.lucide_history)
                 val page = (history as? Load.Data)?.value
                 page?.events?.take(8)?.forEach { event ->
                     Txt("${stamp(event.timestamp, prefs)} · ${event.title ?: "Unknown"} · ${duration(event.playedMs)}", 13)
@@ -277,7 +297,7 @@ private fun Activity(s: Summary, wide: Boolean) {
     var counts by remember { mutableStateOf(false) }
     val format: (Long) -> String = if (counts) ::number else ::duration
     Card(Modifier.fillMaxWidth()) {
-        Txt("Listening activity", 21, weight = FontWeight.SemiBold)
+        SectionTitle("Listening activity", Res.drawable.lucide_audio_waveform)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EchoMenu(grain.label, Granularity.entries, Granularity::label, shape = EchoShape.segment(0, 1)) { grain = it }
             EchoButton(if (counts) "Events" else "Listening time", shape = EchoShape.segment(1, 1)) { counts = !counts }
@@ -287,17 +307,17 @@ private fun Activity(s: Summary, wide: Boolean) {
     }
     Bento(wide, first = { modifier ->
         Card(modifier) {
-            Txt("Time of day", 20, weight = FontWeight.SemiBold)
+            SectionTitle("Time of day", Res.drawable.lucide_clock_3)
             SeriesChart(s.hours, counts, valueLabel = format)
         }
     }, second = { modifier ->
         Card(modifier) {
-            Txt("Day of week", 20, weight = FontWeight.SemiBold)
+            SectionTitle("Day of week", Res.drawable.lucide_calendar_days)
             SeriesChart(s.weekdays, counts, valueLabel = format)
         }
     })
     Card(Modifier.fillMaxWidth()) {
-        Txt("Weekly rhythm", 20, weight = FontWeight.SemiBold)
+        SectionTitle("Weekly rhythm", Res.drawable.lucide_activity)
         Heatmap(s.heat)
     }
 }
@@ -331,7 +351,7 @@ private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
             s.obsessions, Dimension.Track, modifier, controller)
     })
     Card(Modifier.fillMaxWidth()) {
-        Txt("Artist loyalty", 20, weight = FontWeight.SemiBold)
+        SectionTitle("Artist loyalty", Res.drawable.lucide_users_round)
         val loyal = remember(s) { s.ranks(Dimension.Artist).sortedByDescending { it.activeDays }.take(8) }
         loyal.forEachIndexed { i, rank ->
             RankRow(rank, Dimension.Artist, controller, "${rank.activeDays} distinct active days",
@@ -339,7 +359,7 @@ private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
         }
     }
     Card(Modifier.fillMaxWidth()) {
-        Txt("Listening rhythm", 20, weight = FontWeight.SemiBold)
+        SectionTitle("Listening rhythm", Res.drawable.lucide_audio_waveform)
         Heatmap(s.heat)
     }
 }
@@ -354,46 +374,62 @@ private fun InterestCard(
         Txt(description, 12, muted = true)
         if (entries.isEmpty()) Txt("No qualifying windows.", muted = true)
         entries.take(5).forEach { entry ->
-            EchoButton(entry.name) { controller.details(Entity(dimension, entry.key, entry.name)) }
-            Txt("${entry.first} – ${entry.last} · ${entry.events} events · ${percent(entry.share)} of time", 12, muted = true)
+            ActionRow(entry.name, "${entry.first} – ${entry.last} · ${entry.events} events · ${percent(entry.share)} of time") {
+                controller.details(Entity(dimension, entry.key, entry.name))
+            }
         }
     }
 }
 
 @Composable
-private fun Discoveries(s: Summary, prefs: Preferences, controller: AppController) {
+private fun Discoveries(s: Summary, prefs: Preferences, controller: AppController, wide: Boolean) {
     var kind by remember { mutableStateOf(Dimension.Artist) }
     val selected = remember(s.discoveries, kind) { s.discoveries.filter { it.dimension == kind }.sortedByDescending { it.first } }
-    var page by remember(kind) { mutableStateOf(0) }
-    Card(Modifier.fillMaxWidth()) {
-        Txt("First recorded listens", 21, weight = FontWeight.SemiBold)
-        Txt("First dates are checked against all imported history.", muted = true)
-        Segments(listOf(Dimension.Artist, Dimension.Track, Dimension.Album), kind, { it.name }) { kind = it }
-        Txt("${number(selected.size.toLong())} first recorded listens in this selection")
-        selected.drop(page * 20).take(20).forEach { d ->
-            ActionRow(d.name, stamp(d.first, prefs)) { controller.details(Entity(d.dimension, d.key, d.name)) }
+    var page by remember(selected) { mutableStateOf(0) }
+    Bento(wide, .72f, first = { space ->
+        Card(space, hero = true) {
+            SectionTitle("First recorded listens", Res.drawable.lucide_compass)
+            Stat("${kind.name}s first heard", number(selected.size.toLong()))
+            Segments(listOf(Dimension.Artist, Dimension.Track, Dimension.Album), kind, { it.name }) { kind = it }
+            Txt("First dates are checked against all imported history.", 13, muted = true)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
-            EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, enabled = (page + 1) * 20 < selected.size) { page++ }
+    }, second = { space ->
+        Card(space) {
+            SectionTitle("By first listen", Res.drawable.lucide_calendar_days)
+            if (selected.isEmpty()) Txt("No discoveries in this selection.", muted = true)
+            selected.drop(page * 20).take(20).forEach { d ->
+                ActionRow(d.name, stamp(d.first, prefs)) { controller.details(Entity(d.dimension, d.key, d.name)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
+                EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, enabled = (page + 1) * 20 < selected.size) { page++ }
+            }
         }
-    }
+    })
 }
 
 @Composable
-private fun Sessions(s: Summary, state: AppState, controller: AppController) {
+private fun Sessions(s: Summary, state: AppState, controller: AppController, wide: Boolean) {
     var selected by remember { mutableStateOf<Session?>(null) }
-    Card(Modifier.fillMaxWidth()) {
-        Txt("Listening sessions", 21, weight = FontWeight.SemiBold)
-        Stat("Sessions", number(s.sessionCount))
-        Fact("Average span", s.averageSession?.let(::duration) ?: "—")
-        Fact("Longest session", s.longestSession?.span?.let(::duration) ?: "—")
-        Txt("Starts are estimated from playback duration. Inactivity threshold: ${state.preferences.gapMinutes} min.", muted = true)
-        s.recentSessions.forEach { session ->
-            val start = stamp(session.start, state.preferences)
-            ActionRow(start, "${duration(session.ms)} listened · ${session.count} events") { selected = session }
+    Bento(wide, .72f, first = { space ->
+        Card(space, hero = true) {
+            SectionTitle("Session summary", Res.drawable.lucide_clock_3)
+            Stat("Listening sessions", number(s.sessionCount))
+            Fact("Average span", s.averageSession?.let(::duration) ?: "—")
+            Fact("Longest session", s.longestSession?.span?.let(::duration) ?: "—")
+            Txt("A gap of ${state.preferences.gapMinutes} min starts a new session. Start times are estimated from playback duration.",
+                13, muted = true)
         }
-    }
+    }, second = { space ->
+        Card(space) {
+            SectionTitle("Recent sessions", Res.drawable.lucide_history)
+            s.recentSessions.forEach { session ->
+                ActionRow(stamp(session.start, state.preferences), "${duration(session.ms)} listened · ${session.count} events") {
+                    selected = session
+                }
+            }
+        }
+    })
     selected?.let { session ->
         val filters = state.query().let { it.copy(from = maxOf(it.from, session.start), until = minOf(it.until, session.end + 1)) }
         val playback = loadData(filters, state.revision) { controller.history(filters, true, 0) }
@@ -410,12 +446,23 @@ private fun Sessions(s: Summary, state: AppState, controller: AppController) {
 }
 
 @Composable
-private fun Devices(s: Summary, controller: AppController) {
+private fun Devices(s: Summary, controller: AppController, wide: Boolean) {
+    val devices = s.ranks(Dimension.Device)
+    Bento(wide, 1.2f, first = { space ->
+        Card(space) {
+            SectionTitle("Time by platform", Res.drawable.lucide_monitor_smartphone)
+            SeriesChart(devices.take(12).map { Point(it.name, it.ms, it.count) }, false, valueLabel = ::duration)
+        }
+    }, second = { space ->
+        Card(space, hero = true) {
+            SectionTitle("Playback behavior", Res.drawable.lucide_sliders_horizontal)
+            Fact("Offline", percent(s.offlineRate))
+            Fact("Shuffle", percent(s.shuffleRate))
+            Fact("Skipped", percent(s.skipRate))
+        }
+    })
     Card(Modifier.fillMaxWidth()) {
-        Txt("Playback platforms", 21, weight = FontWeight.SemiBold)
-        Txt("Offline ${percent(s.offlineRate)} · Shuffle ${percent(s.shuffleRate)} · Skipped ${percent(s.skipRate)}", muted = true)
-        SeriesChart(s.ranks(Dimension.Device).take(12).map { Point(it.name, it.ms, it.count) }, false, valueLabel = ::duration)
-        val devices = s.ranks(Dimension.Device)
+        SectionTitle("Platform ranking", Res.drawable.lucide_activity)
         devices.forEachIndexed { index, rank ->
             RankRow(rank, Dimension.Device, controller,
                 "Offline ${percent(rank.offlineRate)} · Shuffle ${percent(rank.shuffleRate)} · Skipped ${percent(rank.skipRate)}",
@@ -439,8 +486,8 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
             Card(Modifier.fillMaxWidth()) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     Bento(maxWidth >= 520.dp,
-                        first = { space -> PeriodSelector("Period A", a, space) { editing = true } },
-                        second = { space -> PeriodSelector("Period B", b, space) { editing = false } })
+                        first = { space -> PeriodSelector("Period A", a, (data as? Load.Data)?.value?.current?.ms, space) { editing = true } },
+                        second = { space -> PeriodSelector("Period B", b, (data as? Load.Data)?.value?.previous?.ms, space) { editing = false } })
                 }
                 Txt("Both periods use the current playback filters.", muted = true)
             }
@@ -478,7 +525,8 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
                             val right = old[key]
                             (left ?: right!!).name to ((left?.ms ?: 0L) - (right?.ms ?: 0L))
                         }
-                        Txt("Artist changes from B to A", 17, weight = FontWeight.SemiBold)
+                        Rule()
+                        SectionTitle("Artist changes from B to A", Res.drawable.lucide_arrow_left_right)
                         Txt("${current.keys.intersect(old.keys).size} shared artists", 13, muted = true)
                         (changes.filter { it.second > 0 }.sortedByDescending { it.second }.take(4) +
                             changes.filter { it.second < 0 }.sortedBy { it.second }.take(4)).forEach { (name, change) ->
@@ -498,9 +546,9 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
 }
 
 @Composable
-private fun PeriodSelector(label: String, range: DateRange, modifier: Modifier, edit: () -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Txt(label, 15, weight = FontWeight.SemiBold)
+private fun PeriodSelector(label: String, range: DateRange, listeningMs: Long?, modifier: Modifier, edit: () -> Unit) {
+    Column(modifier.clip(EchoShape.panel).background(Echo.current.secondary).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Stat(label, listeningMs?.let(::duration) ?: "—")
         EchoButton(range.label(), icon = Res.drawable.lucide_calendar_days, onClick = edit)
     }
 }
@@ -563,6 +611,14 @@ private fun WrappedScreen(s: Summary, prefs: Preferences) {
                                 Txt(line, 22, color = foreground)
                             }
                         } else Txt(line, 18, color = foreground)
+                    }
+                    if (i == 0) {
+                        Spacer(Modifier.height(16.dp))
+                        val trend = remember(s) { rollup(s.timeline, Granularity.Month) }
+                        Card(Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                            SectionTitle("Monthly listening", Res.drawable.lucide_audio_waveform)
+                            SeriesChart(trend, false, valueLabel = ::duration)
+                        }
                     }
                 }
             }

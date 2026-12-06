@@ -116,10 +116,10 @@ private fun ListeningStage(data: Dashboard, modifier: Modifier, arrival: Float) 
             }
             if (showDial) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 headline(Modifier.weight(1f))
-                HourDial(s.hours, Modifier.size(when {
-                    width >= 590.dp -> 174.dp
-                    width >= 440.dp -> 142.dp
-                    else -> 102.dp
+                HourDial(s.hours, Modifier.width(when {
+                    width >= 590.dp -> 136.dp
+                    width >= 440.dp -> 112.dp
+                    else -> 92.dp
                 }))
             } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 headline(Modifier)

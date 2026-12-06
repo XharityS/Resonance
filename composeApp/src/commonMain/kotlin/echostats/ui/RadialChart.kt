@@ -21,8 +21,8 @@ internal fun HourDial(hours: List<Point>, modifier: Modifier) {
     val max = hours[peak].ms
     val current = hours[inspected ?: peak]
     val colors = Echo.current
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().pointerInput(hours) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(1f).pointerInput(hours) {
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent()
@@ -30,7 +30,7 @@ internal fun HourDial(hours: List<Point>, modifier: Modifier) {
                     val dx = point.x - size.width / 2f
                     val dy = point.y - size.height / 2f
                     val angle = atan2(dx, -dy).toDouble()
-                    inspected = if (event.type == PointerEventType.Exit || hypot(dx, dy) < minOf(size.width, size.height) * .28f) null
+                    inspected = if (event.type == PointerEventType.Exit || hypot(dx, dy) < minOf(size.width, size.height) * .19f) null
                         else (angle * hours.size / (2 * PI)).roundToInt().mod(hours.size)
                 }
             }
@@ -39,7 +39,7 @@ internal fun HourDial(hours: List<Point>, modifier: Modifier) {
             hours.forEachIndexed { index, bucket ->
                 val angle = index * 2 * PI / hours.size
                 val direction = Offset(sin(angle).toFloat(), -cos(angle).toFloat())
-                val start = center + direction * (radius * .63f)
+                val start = center + direction * (radius * .43f)
                 val trackEnd = center + direction * radius
                 val length = (bucket.ms.toDouble() / max.coerceAtLeast(1)).toFloat()
                 drawLine(colors.onStage.copy(alpha = .14f), start, trackEnd, 4.dp.toPx(), StrokeCap.Round)
@@ -51,7 +51,7 @@ internal fun HourDial(hours: List<Point>, modifier: Modifier) {
             Txt(if (inspected == null) "Peak hour" else "Hour", 12, color = colors.onStage)
             Txt(if (max == 0L && inspected == null) "—" else current.label, 21, numeric = true,
                 weight = FontWeight.Medium, color = colors.signal)
-            if (inspected != null) Txt("${current.ms / 60_000} min", 12, color = colors.onStage)
+            Txt("${current.ms / 60_000} min", 12, color = colors.onStage)
         }
     }
 }

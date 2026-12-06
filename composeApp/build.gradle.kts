@@ -10,7 +10,25 @@ plugins {
     alias(libs.plugins.android.application) apply false
 }
 
-version = "0.2.0"
+version = "0.3.0-beta.1"
+
+val appVersion = project.version.toString()
+val generatedVersion = layout.buildDirectory.dir("generated/echostatsVersion")
+val generateAppVersion by tasks.registering {
+    inputs.property("version", appVersion)
+    outputs.dir(generatedVersion)
+    doLast {
+        val file = generatedVersion.get().file("echostats/AppVersion.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText("package echostats\n\ninternal const val APP_VERSION = \"$appVersion\"\n")
+    }
+}
+
+// Native installers use numeric versions. Reserve the last slot of each patch for the stable build.
+val (major, minor, patch) = appVersion.substringBefore('-').split('.').map(String::toInt)
+val buildSlot = if ('-' in appVersion) appVersion.substringAfter("-beta.").toInt().also { require(it in 1..98) } else 99
+val installerPatch = patch * 100 + buildSlot
+require(installerPatch <= 65535)
 
 // Desktop builds are usable on machines that have only a JDK.
 val androidEnabled = providers.gradleProperty("enableAndroid").orNull == "true"
@@ -24,7 +42,7 @@ if (androidEnabled) {
             applicationId = "app.echostats"
             minSdk = 26
             targetSdk = 36
-            versionCode = 1
+            versionCode = 2
             versionName = project.version.toString()
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
@@ -45,6 +63,7 @@ kotlin {
     }
     applyDefaultHierarchyTemplate()
     sourceSets {
+        commonMain.get().kotlin.srcDir(generateAppVersion)
         commonMain.dependencies {
             implementation(compose.foundation)
             implementation(compose.components.resources)
@@ -98,13 +117,12 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "echostats"
-            packageVersion = project.version.toString()
+            packageVersion = "$major.$minor.$installerPatch"
             modules("java.sql", "jdk.unsupported")
             macOS {
                 bundleID = "app.echostats"
                 // jpackage requires a positive major version for a macOS bundle.
-                val (major, remainder) = project.version.toString().split('.', limit = 2)
-                packageVersion = "${major.toInt() + 1}.$remainder"
+                packageVersion = "${major + 1}.$minor.$installerPatch"
             }
         }
     }

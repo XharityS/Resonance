@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Dates below reflect repository history, not published release dates. Versions before 0.2.0 were recorded in the Desktop package configuration.
 
-## [Unreleased]
+## Unreleased
+
+## 0.3.0-beta.1 - 2026-12-06
 
 ### Added
 - Repository instructions for maintaining this changelog and application versions.
@@ -16,6 +18,11 @@ Dates below reflect repository history, not published release dates. Versions be
 - Redesigned Overview around listening time, an interactive 24-hour dial, weekly rhythm and ranked lists. Wider windows display additional sections and ranking entries together.
 - Introduced EchoUI 2.0 on Desktop and Android with adaptive bottom navigation, rail and sidebar layouts, contextual control shapes, grouped statistics, revised light and dark surfaces and optional motion.
 - Updated catalogs, playback history, comparisons, Wrapped, settings and analytical screens. Charts now label their scales and keep heatmap cells at a fixed size.
+- Finished the compact and wide layouts for the catalog, history, discovery, session, device and comparison views. Wrapped opens with a monthly listening chart.
+- Settings now displays the version from the build. Android uses version code 2 for the first beta.
+
+### Fixed
+- Moved hourly dial labels and inspection values below the spokes so they remain legible on narrow screens.
 
 ## [0.2.0] - 2026-12-06
 
@@ -61,7 +68,6 @@ Dates below reflect repository history, not published release dates. Versions be
 - Initial parser, storage, analytics and synthetic performance tests.
 - Project architecture, design system, analytics, import format and database documentation.
 
-[Unreleased]: https://github.com/XharityS/Resonance/compare/25218cab...main
 [0.2.0]: https://github.com/XharityS/Resonance/compare/d283a65d...25218cab
 [0.1.2]: https://github.com/XharityS/Resonance/compare/83757d16...d283a65d
 [0.1.1]: https://github.com/XharityS/Resonance/compare/f8a8d3f9...83757d16

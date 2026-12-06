@@ -41,6 +41,7 @@ private fun ColumnField.value(event: ListeningEvent, prefs: Preferences): String
     ColumnField.Offline -> flag(event.offline)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HistoryScreen(state: AppState, controller: AppController, export: (Filters) -> Unit) {
     var search by remember { mutableStateOf("") }
@@ -58,10 +59,10 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
         val compact = !allowColumns || maxWidth < (columns.size * 90).dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             EchoField(search, stringResource(Res.string.search), Modifier.fillMaxWidth(), icon = Res.drawable.lucide_search) { search = it }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                EchoButton(if (oldest) "Oldest first" else "Newest first") { oldest = !oldest }
-                if (allowColumns) EchoButton("Columns") { editColumns = true }
-                EchoButton("Export filtered JSON", icon = Res.drawable.lucide_download, enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                EchoButton(if (oldest) "Oldest first" else "Newest first", shape = EchoShape.segment(0, 1)) { oldest = !oldest }
+                if (allowColumns) EchoButton("Columns", shape = EchoShape.segment(1, 2)) { editColumns = true }
+                EchoButton("Export filtered JSON", shape = EchoShape.segment(1, 1), icon = Res.drawable.lucide_download, enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
                     export(filters)
                 }
             }
@@ -93,9 +94,9 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
                     }
                     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
+                        EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, iconOnly = compact, enabled = page > 0) { page-- }
                         Txt("Page ${page + 1} of ${((data.total + 79) / 80).coerceAtLeast(1)}", 12, muted = true)
-                        EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, enabled = (page + 1) * 80L < data.total) { page++ }
+                        EchoButton("Next", icon = Res.drawable.lucide_chevron_right, iconOnly = compact, enabled = (page + 1) * 80L < data.total) { page++ }
                     }
                 }
             }

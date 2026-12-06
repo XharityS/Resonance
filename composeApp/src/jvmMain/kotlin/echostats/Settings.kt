@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import echostats.resources.*
 import kotlinx.datetime.TimeZone
 
 @Composable
@@ -18,7 +19,7 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
-                Txt("Appearance", 21, weight = FontWeight.SemiBold)
+                SectionTitle("Appearance", Res.drawable.lucide_sliders_horizontal)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val inline = maxWidth >= 410.dp
                     FilterRow("Theme") {
@@ -34,7 +35,7 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                Txt("Analytics", 21, weight = FontWeight.SemiBold)
+                SectionTitle("Analytics", Res.drawable.lucide_activity)
                 val zones = remember { listOf("System", "UTC") + (TimeZone.availableZoneIds - "UTC").sorted() }
                 FilterRow("Time zone") { EchoMenu(p.zone, zones, { it }) { controller.preferences(p.copy(zone = it)) } }
                 FilterRow("Session inactivity") {
@@ -56,7 +57,7 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                Txt("Data", 21, weight = FontWeight.SemiBold)
+                SectionTitle("Data", Res.drawable.lucide_folder_open)
                 Txt("${library?.let { number(it.count) } ?: "—"} playback events in the local database.", muted = true)
                 FilterRow("Spotify history") { EchoButton("Import", onClick = controller::showImport) }
                 FilterRow("Export the complete history") {
@@ -80,9 +81,9 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                Txt("Privacy", 21, weight = FontWeight.SemiBold)
+                SectionTitle("Privacy", Res.drawable.lucide_settings)
                 Txt("Imported records stay in your local database. No account, telemetry, or metadata service is required.")
-                Txt("About EchoStats 0.2.0", 17, weight = FontWeight.SemiBold)
+                Txt("EchoStats $APP_VERSION", 17, weight = FontWeight.SemiBold)
                 EchoButton("Repository and documentation") { actions.openLink("https://github.com/XharityS/Resonance") }
             }
         }

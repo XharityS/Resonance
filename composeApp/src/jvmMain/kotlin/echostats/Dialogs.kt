@@ -27,7 +27,8 @@ internal fun DialogContent(title: String, modifier: Modifier, content: @Composab
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Txt(title, 24, weight = FontWeight.SemiBold)
+            Txt(title, 26, weight = FontWeight.SemiBold)
+            Rule()
             content()
         }
     }
@@ -152,9 +153,16 @@ private fun FlagMenu(current: Boolean?, change: (Boolean?) -> Unit) =
 
 @Composable
 internal fun FilterRow(label: String, content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Txt(label, modifier = Modifier.weight(1f))
-        content()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 345.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Txt(label, 13, muted = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), content = content)
+            }
+        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Txt(label, modifier = Modifier.weight(1f))
+            content()
+        }
     }
 }

@@ -34,7 +34,7 @@ Measure the usable content width after navigation and insets. Below 660 dp, Over
 
 ## Reading and interacting with charts
 
-- The hourly dial starts at midnight at the top and advances clockwise. Spoke length is proportional to listening time relative to the busiest hour. The center initially names the peak. Hover or touch a spoke to read its hour and minutes.
+- The hourly dial starts at midnight at the top and advances clockwise. Spoke length is proportional to listening time relative to the busiest hour. The readout below the dial shows the peak hour and its minutes. Hover or touch another spoke to inspect it. Keeping the readout outside the plot leaves room for large type, including in compact windows.
 - The weekday/hour heatmap uses 12 × 12 dp cells and 3 dp gutters. The hour labels and cells scroll together when the viewport is too narrow. The weekday labels stay in place. Hovering or touching a cell reveals its day, hour and duration.
 - The timeline draws real bucket values as soon as the screen appears. Axes label the bounds and the scale. Pointer or touch inspection reveals individual buckets, including the range when several buckets were aggregated.
 - Rank bars compare listening time with the leading entity. The loyalty ranking uses distinct active days. Text labels carry the underlying values in both themes.
