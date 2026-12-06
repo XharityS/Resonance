@@ -5,7 +5,7 @@ The first release covers the local desktop workflow from Spotify import through 
 - [x] Android target, Storage Access Framework integration and bottom navigation.
 - [x] Android integration tests for activity recreation, import, persistence and export.
 - [ ] Verify Android on physical devices, including system file picker flows, and expand coverage to the minimum (26) and target (36) API levels.
-- [x] Verify Desktop window resizing on Labwc with XWayland.
+- [x] Verify XWayland window resizing on Labwc with Pixman and Weston with Mesa llvmpipe.
 - [ ] Verify the Windows MSI on a native runner and evaluate the experimental macOS DMG.
 - [ ] Expand Wayland checks to additional compositor configurations and hardware GPU drivers.
 - [ ] Complete Compose Resources localization of analytical screens, dialogs and settings. Add plural resources and explicit language selection.

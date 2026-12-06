@@ -104,7 +104,7 @@ compose.desktop {
                 bundleID = "app.echostats"
                 // jpackage requires a positive major version for a macOS bundle.
                 val (major, remainder) = project.version.toString().split('.', limit = 2)
-                dmgPackageVersion = "${major.toInt() + 1}.$remainder"
+                packageVersion = "${major.toInt() + 1}.$remainder"
             }
         }
     }
