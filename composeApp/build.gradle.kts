@@ -96,10 +96,16 @@ compose.desktop {
     application {
         mainClass = "echostats.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Deb, TargetFormat.Msi)
+            targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "echostats"
             packageVersion = project.version.toString()
             modules("java.sql", "jdk.unsupported")
+            macOS {
+                bundleID = "app.echostats"
+                // jpackage requires a positive major version for a macOS bundle.
+                val (major, remainder) = project.version.toString().split('.', limit = 2)
+                dmgPackageVersion = "${major.toInt() + 1}.$remainder"
+            }
         }
     }
 }

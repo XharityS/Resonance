@@ -10,6 +10,7 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ### Added
 - Repository instructions for maintaining this changelog and application versions.
+- Experimental macOS DMG packaging and native package checks for Windows and macOS.
 
 ## [0.2.0] - 2026-12-06
 

@@ -14,7 +14,15 @@ Install a **JDK 21** with `javac`, `jlink`, and `jpackage`. The first Gradle bui
 ./gradlew :composeApp:createDistributable
 ```
 
-On Windows use `gradlew.bat`. The desktop distribution is written to `composeApp/build/compose/binaries/main/app/`. On an appropriately configured host you can also run `:composeApp:packageDeb` or `:composeApp:packageMsi`.
+On Windows use `gradlew.bat`. The desktop distribution is written to `composeApp/build/compose/binaries/main/app/`. Installer tasks run on their respective platforms.
+
+| Platform | Gradle task | Requirements |
+| --- | --- | --- |
+| Linux | `:composeApp:packageDeb` | Debian packaging tools |
+| Windows | `:composeApp:packageMsi` | WiX Toolset 3 with `candle.exe` and `light.exe` on `PATH` |
+| macOS | `:composeApp:packageDmg` | JDK 21 for the target architecture and the macOS packaging tools |
+
+The macOS DMG is experimental. It uses a bundle version derived from the app version with a one-point increase to the major component to meet `jpackage` requirements. Signing for distribution and notarization are pending.
 
 Linux Desktop is the primary desktop target. A Windows JVM target and MSI configuration are included. The Android app supports Android 8.0 and later. See the roadmap for platform verification.
 
@@ -62,7 +70,7 @@ Standard Streaming History JSON with `endTime`, `trackName`, `artistName` and `m
 
 EchoStats uses no Spotify authorization, account, telemetry, or remote metadata provider. The importer discards IP addresses and usernames. Privacy and repository links open in your browser when selected.
 
-The database file is `EchoStats/history.db` under `$XDG_DATA_HOME` (default `~/.local/share`) on Linux and `%LOCALAPPDATA%` on Windows. The Android database is in the app’s private database directory. The desktop launcher accepts the JVM property `echostats.database` for a separate database path.
+The database file is `EchoStats/history.db` under `$XDG_DATA_HOME` (default `~/.local/share`) on Linux, `%LOCALAPPDATA%` on Windows, and `~/Library/Application Support` on macOS. The Android database is in the app’s private database directory. The desktop launcher accepts the JVM property `echostats.database` for a separate database path.
 
 ## Architecture and limitations
 

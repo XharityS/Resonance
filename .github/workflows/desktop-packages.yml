@@ -1,0 +1,94 @@
+name: Verify Desktop packages
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/desktop-packages.yml
+      - composeApp/build.gradle.kts
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build MSI and run Desktop tests
+        shell: pwsh
+        run: |
+          if ($env:WIX) { $env:PATH = "$(Join-Path $env:WIX 'bin');$env:PATH" }
+          Get-Command candle.exe, light.exe
+          .\gradlew.bat --no-daemon :composeApp:desktopTest :composeApp:packageMsi
+      - name: Install, start and uninstall EchoStats
+        shell: pwsh
+        run: |
+          $msi = @(Get-ChildItem composeApp/build/compose/binaries/main/msi -Filter *.msi)
+          if ($msi.Count -ne 1) { throw 'Expected a single EchoStats MSI.' }
+          $launcher = Join-Path $env:ProgramFiles 'echostats/echostats.exe'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'echostats-smoke'
+          $database = Join-Path $env:LOCALAPPDATA 'EchoStats/history.db'
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
+
+          function Invoke-Installer($operation) {
+            $log = Join-Path $env:RUNNER_TEMP "echostats-$operation.log"
+            $process = Start-Process msiexec.exe `
+              -ArgumentList "/$operation `"$($msi[0].FullName)`" /qn /norestart /l*v `"$log`"" `
+              -Wait -PassThru
+            if ($process.ExitCode -notin 0, 3010) {
+              Get-Content $log -Tail 80
+              throw "MSI operation $operation exited with $($process.ExitCode)."
+            }
+          }
+
+          Invoke-Installer 'i'
+          try {
+            $app = Start-Process $launcher -PassThru
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+              if ($app.HasExited) { throw "EchoStats exited with $($app.ExitCode)." }
+              $app.Refresh()
+              if ($app.MainWindowTitle -eq 'EchoStats' -and (Test-Path $database)) {
+                $file = Get-Item $database
+                if ($file.Length -gt 0) { break }
+              }
+              Start-Sleep -Milliseconds 500
+            } while ((Get-Date) -lt $deadline)
+            if (!$file -or $file.Length -eq 0) { throw 'EchoStats did not open its window and SQLite database.' }
+          } finally {
+            if ($app -and !$app.HasExited) { Stop-Process -Id $app.Id -ErrorAction SilentlyContinue }
+            if ($app) { $null = $app.WaitForExit(5000) }
+            Invoke-Installer 'x'
+          }
+          if (Test-Path $launcher) { throw 'The launcher remained after uninstall.' }
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build experimental DMG and run Desktop tests
+        run: ./gradlew --no-daemon :composeApp:desktopTest :composeApp:packageDmg
+      - name: Verify the application bundle in the disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+          images=(composeApp/build/compose/binaries/main/dmg/*.dmg)
+          test "${#images[@]}" -eq 1
+          hdiutil verify "${images[0]}"
+          volume=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$volume" "${images[0]}"
+          trap 'hdiutil detach "$volume"; rmdir "$volume"' EXIT
+          bundle="$volume/echostats.app/Contents"
+          test -x "$bundle/MacOS/echostats"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Info.plist")" = app.echostats
