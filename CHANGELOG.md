@@ -6,9 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Dates below reflect repository history, not published release dates. Versions before 0.2.0 were recorded in the Desktop package configuration.
 
-## Unreleased
+## [Unreleased]
 
-## 0.3.0-beta.1 - 2026-12-06
+## [0.3.0-beta.1] - 2026-12-06
 
 ### Added
 - Repository instructions for maintaining this changelog and application versions.
@@ -68,6 +68,8 @@ Dates below reflect repository history, not published release dates. Versions be
 - Initial parser, storage, analytics and synthetic performance tests.
 - Project architecture, design system, analytics, import format and database documentation.
 
+[Unreleased]: https://github.com/XharityS/Resonance/compare/c7ad0292...main
+[0.3.0-beta.1]: https://github.com/XharityS/Resonance/compare/25218cab...c7ad0292
 [0.2.0]: https://github.com/XharityS/Resonance/compare/d283a65d...25218cab
 [0.1.2]: https://github.com/XharityS/Resonance/compare/83757d16...d283a65d
 [0.1.1]: https://github.com/XharityS/Resonance/compare/f8a8d3f9...83757d16

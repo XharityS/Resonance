@@ -12,3 +12,7 @@
 `AppController` receives UI actions and publishes immutable application state with StateFlow. Compose computes query keys from the current route, period, filters and data revision. Query state exposes loading, content and error results. A key change cancels the previous view request. The storage worker serializes database operations outside the UI thread.
 
 The SQLite cursor is consumed directly for analytics and export. The accumulator retains per-entity and calendar aggregates and a bounded list of recent sessions. History reads at most 80 rows per page. Pattern windows allocate entity-day aggregates only on the Listening patterns screen.
+
+## Versions
+
+The Gradle project version supplies the Android version name and the version shown in Settings on both platforms. Native installers use three integers. Their third component is the application patch multiplied by 100, plus the beta number from 1 to 98 or 99 for a stable build. This lets a stable build upgrade an earlier beta. The macOS bundle adds one to the major component to meet the packaging requirement. For example, the first 0.3.0 beta has installer version 0.3.1 on Linux and Windows and 1.3.1 on macOS.
