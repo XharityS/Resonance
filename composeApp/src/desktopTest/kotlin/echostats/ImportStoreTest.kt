@@ -18,23 +18,44 @@ class ImportStoreTest {
     private val today = LocalDate(2026, 1, 16)
 
     @Test
+    fun streamSelectionCanBeReopenedForPreviewAndImport() = runBlocking {
+        temp { root ->
+            val bytes = fixture("extended.json").encodeToByteArray()
+            var opens = 0
+            val documents = ImportSelection { _, consume ->
+                consume {
+                    opens++
+                    bytes.inputStream()
+                }
+            }
+            openDesktopStore(root.resolve("history.db")).use { store ->
+                assertEquals(3L, store.preview(documents).valid)
+                assertEquals(3L, store.import(documents).added)
+                assertEquals(0L, store.import(documents).added)
+                assertEquals(3L, store.allCount())
+                assertEquals(3, opens)
+            }
+        }
+    }
+
+    @Test
     fun extendedZipDeduplicatesAndSurvivesReopening() = runBlocking {
         temp { root ->
             val archive = root.resolve("spotify.zip")
             zip(archive, "../outside.json", fixture("extended.json"))
             val db = root.resolve("history.db")
-            Store(db).use { store ->
-                val scan = store.preview(listOf(archive))
+            openDesktopStore(db).use { store ->
+                val scan = store.preview(desktopImport(listOf(archive)))
                 assertEquals(1, scan.files)
                 assertEquals(3L, scan.valid)
-                assertEquals(3L, store.import(listOf(archive)).added)
-                val repeat = store.import(listOf(archive))
+                assertEquals(3L, store.import(desktopImport(listOf(archive))).added)
+                val repeat = store.import(desktopImport(listOf(archive)))
                 assertEquals(0L, repeat.added)
                 assertEquals(3L, repeat.duplicates)
                 assertEquals(2, store.batches().size)
             }
             assertFalse(root.parent.resolve("outside.json").exists())
-            Store(db).use { store ->
+            openDesktopStore(db).use { store ->
                 val events = store.page(Filters(), true, 0)
                 assertEquals(3, events.size)
                 assertEquals("Android", events[0].platform)
@@ -56,7 +77,7 @@ class ImportStoreTest {
                 assertFalse(exported.readText().contains("192.0.2.1"))
                 val backup = root.resolve("backup.db")
                 store.backup(backup)
-                Store(backup).use { assertEquals(3L, it.allCount()) }
+                openDesktopStore(backup).use { assertEquals(3L, it.allCount()) }
             }
         }
     }
@@ -70,17 +91,17 @@ class ImportStoreTest {
             zip(archive, "any_name.json", JsonArray(listOf(single[0], single[0], single[2])).toString())
             val base = root.resolve("extended.json").apply { writeText(single.toString()) }
             val broken = root.resolve("broken.json").apply { writeText("[${single[2]},") }
-            Store(root.resolve("db")).use { store ->
-                val short = store.import(listOf(standard))
+            openDesktopStore(root.resolve("db")).use { store ->
+                val short = store.import(desktopImport(listOf(standard)))
                 assertEquals(2L, short.added)
                 assertEquals(2L, short.scan.invalid)
-                val original = store.import(listOf(base))
+                val original = store.import(desktopImport(listOf(base)))
                 assertEquals(3L, original.added)
-                val overlap = store.import(listOf(archive))
+                val overlap = store.import(desktopImport(listOf(archive)))
                 assertEquals(1L, overlap.added)
                 assertEquals(2L, overlap.duplicates)
                 assertEquals(6L, store.allCount())
-                assertEquals(1, store.preview(listOf(broken)).malformedFiles)
+                assertEquals(1, store.preview(desktopImport(listOf(broken))).malformedFiles)
                 val shortEvents = store.page(Filters(), true, 0).take(2)
                 assertNotEquals(shortEvents[0].trackId, shortEvents[1].trackId)
                 assertEquals(Instant.parse("2026-01-14T08:15:00Z").toEpochMilliseconds(), shortEvents[0].timestamp)
@@ -93,9 +114,9 @@ class ImportStoreTest {
         temp { root ->
             val row = Json.parseToJsonElement(fixture("extended.json")).jsonArray.first()
             val sample = root.resolve("many.json").apply { writeText(JsonArray(List(1024) { row }).toString()) }
-            Store(root.resolve("db")).use { store ->
+            openDesktopStore(root.resolve("db")).use { store ->
                 val importing = launch(start = CoroutineStart.LAZY) {
-                    store.import(listOf(sample)) { if (it >= 512) throw CancellationException("Test cancellation") }
+                    store.import(desktopImport(listOf(sample))) { if (it >= 512) throw CancellationException("Test cancellation") }
                 }
                 importing.start()
                 importing.join()
@@ -115,11 +136,11 @@ class ImportStoreTest {
                 driver.execute(null, "DROP TABLE preference", 0)
                 driver.execute(null, "PRAGMA user_version=1", 0)
             }
-            Store(database).use { store ->
+            openDesktopStore(database).use { store ->
                 store.savePreferences(mapOf("theme" to "Dark"))
                 assertEquals("Dark", store.preferences()["theme"])
             }
-            Store(database).use { store -> assertEquals("Dark", store.preferences()["theme"]) }
+            openDesktopStore(database).use { store -> assertEquals("Dark", store.preferences()["theme"]) }
         }
     }
 

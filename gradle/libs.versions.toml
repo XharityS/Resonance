@@ -6,8 +6,16 @@ coroutines = "1.10.2"
 serialization = "1.9.0"
 datetime = "0.7.1"
 jna = "5.19.1"
+agp = "8.13.2"
+activity = "1.11.0"
+lifecycle = "2.9.4"
+documentfile = "1.1.0"
 
 [libraries]
+android-activity = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+android-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+android-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
+android-sqlite = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -15,6 +23,7 @@ datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "d
 sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 
 [plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
 multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

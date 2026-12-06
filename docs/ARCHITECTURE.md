@@ -4,7 +4,9 @@
 
 - `commonMain/kotlin/echostats` contains domain types, calendar filters, the streaming analytics accumulator, and EchoUI.
 - `commonMain/sqldelight` defines the current SQLite schema, migration, and typed queries.
-- `desktopMain/kotlin/echostats` contains native file pickers, the streaming Spotify reader, the database repository, and Compose screens.
+- `jvmMain/kotlin/echostats` contains the stream-based Spotify importer, SQLDelight repository, application state and shared screens.
+- `desktopMain` supplies the SQLite JDBC driver, AWT launcher, native dialogs, and file picker integration.
+- `androidMain` supplies the Android SQLite driver, Activity/ViewModel, bottom-navigation shell configuration, and Storage Access Framework integration.
 - `desktopTest` verifies parsing, SQLite imports, duplicate handling, cancellation, migrations, date boundaries and analytical results against synthetic input.
 
 `AppController` receives UI actions and publishes immutable application state with StateFlow. Compose computes query keys from the current route, period, filters and data revision. Query state exposes loading, content and error results. A key change cancels the previous view request. The storage worker serializes database operations outside the UI thread.

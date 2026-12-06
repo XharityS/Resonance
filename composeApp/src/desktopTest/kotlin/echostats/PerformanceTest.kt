@@ -33,9 +33,9 @@ class PerformanceTest {
                 }
                 writer.write("]")
             }
-            Store(root.resolve("bench.db")).use { store ->
+            openDesktopStore(root.resolve("bench.db")).use { store ->
                 val importing = measureTimeMillis {
-                    assertEquals(count.toLong(), store.import(listOf(file)).added)
+                    assertEquals(count.toLong(), store.import(desktopImport(listOf(file))).added)
                 }
                 val analytics = measureTimeMillis {
                     val summary = store.summary(Filters(), TimeZone.UTC, 30 * 60_000L, LocalDate(2030, 1, 1))
