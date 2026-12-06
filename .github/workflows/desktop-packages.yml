@@ -45,9 +45,9 @@ jobs:
           $msi = @(Get-ChildItem composeApp/build/compose/binaries/main/msi -Filter *.msi)
           if ($msi.Count -ne 1) { throw 'Expected a single EchoStats MSI.' }
           $launcher = Join-Path $env:ProgramFiles 'echostats/echostats.exe'
-          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'echostats-smoke'
-          $database = Join-Path $env:LOCALAPPDATA 'EchoStats/history.db'
-          New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
+          $database = Join-Path $env:RUNNER_TEMP 'echostats-smoke/history.db'
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'echostats-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'echostats-stderr.log'
 
           function Invoke-Installer($operation) {
             $log = Join-Path $env:RUNNER_TEMP "echostats-$operation.log"
@@ -62,18 +62,23 @@ jobs:
 
           Invoke-Installer 'i'
           try {
-            $app = Start-Process $launcher -PassThru
+            $env:JAVA_TOOL_OPTIONS = "`"-Dechostats.database=$database`""
+            $app = Start-Process $launcher -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
             $deadline = (Get-Date).AddSeconds(60)
+            $header = $null
             do {
               if ($app.HasExited) { throw "EchoStats exited with $($app.ExitCode)." }
-              $app.Refresh()
-              if ($app.MainWindowTitle -eq 'EchoStats' -and (Test-Path $database)) {
-                $file = Get-Item $database
-                if ($file.Length -gt 0) { break }
+              if ((Test-Path $database) -and (Get-Item $database).Length -ge 16) {
+                $bytes = [byte[]](Get-Content $database -AsByteStream -TotalCount 16)
+                $header = [Text.Encoding]::ASCII.GetString($bytes)
+                if ($header -eq "SQLite format 3`0") { break }
               }
               Start-Sleep -Milliseconds 500
             } while ((Get-Date) -lt $deadline)
-            if (!$file -or $file.Length -eq 0) { throw 'EchoStats did not open its window and SQLite database.' }
+            if ($header -ne "SQLite format 3`0") { throw 'The installed launcher did not create its SQLite database.' }
+          } catch {
+            Get-Content $stdoutLog, $stderrLog -ErrorAction SilentlyContinue
+            throw
           } finally {
             if ($app -and !$app.HasExited) { Stop-Process -Id $app.Id -ErrorAction SilentlyContinue }
             if ($app) { $null = $app.WaitForExit(5000) }

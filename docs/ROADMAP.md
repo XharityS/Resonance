@@ -6,7 +6,8 @@ The first release covers the local desktop workflow from Spotify import through 
 - [x] Android integration tests for activity recreation, import, persistence and export.
 - [ ] Verify Android on physical devices, including system file picker flows, and expand coverage to the minimum (26) and target (36) API levels.
 - [x] Verify XWayland window resizing on Labwc with Pixman and Weston with Mesa llvmpipe.
-- [ ] Verify the Windows MSI on a native runner and evaluate the experimental macOS DMG.
+- [ ] Verify Windows MSI installation, launch and uninstall on a native runner.
+- [x] Build and mount the experimental macOS DMG on Apple silicon.
 - [ ] Expand Wayland checks to additional compositor configurations and hardware GPU drivers.
 - [ ] Complete Compose Resources localization of analytical screens, dialogs and settings. Add plural resources and explicit language selection.
 - [ ] Database restore interface, user-selected event export, and richer history sorting and contextual actions.
