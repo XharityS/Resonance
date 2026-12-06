@@ -29,6 +29,14 @@ adb install -r composeApp/build/outputs/apk/debug/composeApp-debug.apk
 
 Android opens ZIP, JSON and folder imports through the system file picker. It stores the history in app-private storage and shares the analytics screens with Desktop. Use the bottom bar to switch screens. Settings can export JSON through the system file picker, and SQLite backup export is available on Android 11 and later.
 
+Run the Android integration tests with an emulator or device connected to `adb`.
+
+```sh
+./gradlew -PenableAndroid=true :composeApp:connectedDebugAndroidTest
+```
+
+The tests cover activity recreation, ZIP and JSON ingestion, deduplication, persistence across database reopen, and JSON export. On Android 11 and later they also check the contents of a SQLite backup. The tests use synthetic Spotify exports and isolated databases.
+
 ## Import Spotify history
 
 1. Open [Spotify privacy settings](https://www.spotify.com/account/privacy/) and request **Extended streaming history**.

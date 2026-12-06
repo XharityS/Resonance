@@ -2,6 +2,7 @@ package echostats
 
 import android.app.Application
 import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -27,15 +28,17 @@ import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import echostats.db.EchoDatabase
 
 class EchoApplication : Application() {
-    internal val store by lazy {
-        val schema = EchoDatabase.Schema
-        val callback = object : AndroidSqliteDriver.Callback(schema) {
-            override fun onConfigure(db: SupportSQLiteDatabase) {
-                db.setForeignKeyConstraintsEnabled(true)
-            }
+    internal val store by lazy { openAndroidStore(this, "history.db") }
+}
+
+internal fun openAndroidStore(context: Context, name: String): Store {
+    val schema = EchoDatabase.Schema
+    val callback = object : AndroidSqliteDriver.Callback(schema) {
+        override fun onConfigure(db: SupportSQLiteDatabase) {
+            db.setForeignKeyConstraintsEnabled(true)
         }
-        Store(AndroidSqliteDriver(schema, this, "history.db", callback = callback))
     }
+    return Store(AndroidSqliteDriver(schema, context, name, callback = callback))
 }
 
 internal class EchoViewModel(application: Application) : AndroidViewModel(application) {
@@ -124,7 +127,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun documentSelection(resolver: ContentResolver, uris: List<Uri>) = ImportSelection { checkActive, consume ->
+internal fun documentSelection(resolver: ContentResolver, uris: List<Uri>) = ImportSelection { checkActive, consume ->
     for (uri in uris.distinct()) {
         checkActive()
         consume { requireNotNull(resolver.openInputStream(uri)) }

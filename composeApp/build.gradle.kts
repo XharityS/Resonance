@@ -26,11 +26,13 @@ if (androidEnabled) {
             targetSdk = 36
             versionCode = 1
             versionName = project.version.toString()
+            testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
         compileOptions {
             sourceCompatibility = JavaVersion.VERSION_17
             targetCompatibility = JavaVersion.VERSION_17
         }
+        sourceSets.getByName("androidTest").assets.srcDir("src/desktopTest/resources")
     }
 }
 
@@ -58,6 +60,12 @@ kotlin {
                 implementation(libs.android.viewmodel)
                 implementation(libs.android.documentfile)
                 implementation(libs.android.sqlite)
+            }
+        }
+        if (androidEnabled) getByName("androidInstrumentedTest") {
+            dependencies {
+                implementation(libs.android.test.core)
+                implementation(libs.android.test.runner)
             }
         }
         val desktopMain by getting {
