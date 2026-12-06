@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to EchoStats (Resonance) are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org/) during initial development.
+
+Dates below reflect repository history, not published release dates. Versions before 0.2.0 were recorded in the Desktop package configuration.
+
+## [Unreleased]
+
+### Added
+- Repository instructions for maintaining this changelog and application versions.
+
+## [0.2.0] - 2026-12-06
+
+### Added
+- Android application target (Android 8.0+, API 26; target API 36).
+- Android system document picker for ZIP, JSON, multiple files and directory imports.
+- Android bottom navigation, app-private SQLite storage and JSON export; SQLite backup export on Android 11 and later.
+- Android integration tests for activity recreation, import, deduplication, persistence, filtered JSON export and backup contents.
+- Android build, installation and test instructions.
+
+### Changed
+- Moved shared screens, application state, import and storage logic into a JVM source set shared by Desktop and Android.
+- Separated platform-specific launchers, SQLite drivers, file selection and dialogs.
+- Converted bundled Lucide icons into compatible XML vector resources.
+- Centralized Desktop and Android version names in the Gradle project version. Android builds remain opt-in.
+
+### Known limitations
+- Physical Android devices, system picker flows and minimum/target API coverage still require verification.
+- Backup restore UI is not implemented.
+
+## [0.1.2] - 2026-12-05
+
+### Fixed
+- Configure AWT to accept window resizing in non-reparenting XWayland window managers.
+- Preserve square heatmap cells during window resizing.
+
+## [0.1.1] - 2026-12-05
+
+### Changed
+- Refreshed EchoUI with bundled Lucide icons.
+
+### Fixed
+- Improved Desktop window resizing and responsive layout behavior.
+
+## [0.1.0] - 2026-12-05
+
+### Added
+- Initial local Desktop application built with Kotlin and Compose Multiplatform.
+- Spotify Extended and Standard Streaming History import, including ZIP and JSON files, with persistent SQLite storage and duplicate detection.
+- Overview, artist/track/album catalogs, history, activity, listening patterns, discovery, sessions, devices, comparisons and Wrapped.
+- EchoUI design system, light/dark/system themes, configurable accents and adaptive Desktop navigation.
+- Data export and database backup.
+- Initial parser, storage, analytics and synthetic performance tests.
+- Project architecture, design system, analytics, import format and database documentation.
+
+[Unreleased]: https://github.com/XharityS/Resonance/compare/25218cab...main
+[0.2.0]: https://github.com/XharityS/Resonance/compare/d283a65d...25218cab
+[0.1.2]: https://github.com/XharityS/Resonance/compare/83757d16...d283a65d
+[0.1.1]: https://github.com/XharityS/Resonance/compare/f8a8d3f9...83757d16
+[0.1.0]: https://github.com/XharityS/Resonance/commit/f8a8d3f9bcb57c0ff315c4d6e78903140fe87ab25bc191794a03264ae045f7df
