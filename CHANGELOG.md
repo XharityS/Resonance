@@ -12,6 +12,11 @@ Dates below reflect repository history, not published release dates. Versions be
 - Repository instructions for maintaining this changelog and application versions.
 - Experimental macOS DMG packaging and native package checks for Windows and macOS.
 
+### Changed
+- Redesigned Overview around listening time, an interactive 24-hour dial, weekly rhythm and ranked lists. Wider windows display additional sections and ranking entries together.
+- Introduced EchoUI 2.0 on Desktop and Android with adaptive bottom navigation, rail and sidebar layouts, contextual control shapes, grouped statistics, revised light and dark surfaces and optional motion.
+- Updated catalogs, playback history, comparisons, Wrapped, settings and analytical screens. Charts now label their scales and keep heatmap cells at a fixed size.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

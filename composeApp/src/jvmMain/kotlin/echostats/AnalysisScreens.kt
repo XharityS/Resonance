@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -75,7 +75,7 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
                             item {
                                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     when (route.screen) {
-                                        Screen.Overview -> Overview(dashboard, wide, controller)
+                                        Screen.Overview -> Overview(dashboard, controller)
                                         Screen.Activity -> Activity(summary, wide)
                                         Screen.Patterns -> Patterns(summary, wide, controller)
                                         Screen.Discovery -> Discoveries(summary, prefs, controller)
@@ -93,110 +93,46 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
     }
 }
 
-@Composable
-private fun Overview(data: Dashboard, wide: Boolean, controller: AppController) {
-    val s = data.current
-    val prior = data.previous?.takeIf { it.count > 0 }
-    Bento(wide, leftWeight = 1.7f, first = { modifier ->
-        Card(modifier, hero = true) {
-            Txt(stringResource(Res.string.total_time), 15, weight = FontWeight.Medium)
-            Txt(duration(s.ms), if (wide) 51 else 38, numeric = true, weight = FontWeight.SemiBold)
-            delta(s.ms, prior?.ms)?.let { Txt(it, 12, muted = true) }
-            SeriesChart(s.timeline, counts = false, line = true, valueLabel = ::duration)
-        }
-    }, second = { modifier ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat(stringResource(Res.string.playback_events), number(s.count), Modifier.weight(1f), delta(s.count, prior?.count))
-                Stat(stringResource(Res.string.qualified), number(s.qualified), Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat(stringResource(Res.string.artists), number(s.ranks(Dimension.Artist).size.toLong()), Modifier.weight(1f))
-                Stat(stringResource(Res.string.tracks), number(s.ranks(Dimension.Track).size.toLong()), Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat(stringResource(Res.string.albums), number(s.ranks(Dimension.Album).size.toLong()), Modifier.weight(1f))
-                Stat("Current streak", "${s.currentStreak} days", Modifier.weight(1f))
-            }
-        }
-    })
-    Bento(wide, first = { modifier ->
-        Card(modifier) {
-            Txt("Listening heatmap", 20, weight = FontWeight.SemiBold)
-            Heatmap(s.heat)
-            val peak = s.timeline.maxByOrNull { it.ms }
-            if (peak != null) Txt("Most active day · ${peak.label} · ${duration(peak.ms)}", 12, muted = true)
-        }
-    }, second = { modifier ->
-        TopRanks("Top artists", s, Dimension.Artist, controller, modifier)
-    })
-    Bento(wide, first = { modifier -> TopRanks("Top tracks", s, Dimension.Track, controller, modifier) },
-        second = { modifier -> TopRanks("Top albums", s, Dimension.Album, controller, modifier) })
-    Bento(wide, first = { modifier ->
-        Card(modifier) {
-            Txt("Listening habits", 20, weight = FontWeight.SemiBold)
-            Txt("Average per active day · ${duration(s.ms / s.timeline.size.coerceAtLeast(1))}")
-            Txt("Average session span · ${s.averageSession?.let(::duration) ?: "—"}")
-            Txt("Skip rate · ${percent(s.skipRate)}")
-            Txt("Longest streak · ${s.streak} days")
-            EchoButton("Listening patterns") { controller.navigate(Screen.Patterns) }
-        }
-    }, second = { modifier ->
-        Card(modifier) {
-            Txt("First recorded listens", 20, weight = FontWeight.SemiBold)
-            val first = s.discoveries.filter { it.dimension == Dimension.Artist }.sortedByDescending { it.first }
-            Txt("${number(first.size.toLong())} artists first heard in this selection", muted = true)
-            first.take(3).forEach { Txt(it.name) }
-            EchoButton("Discovery") { controller.navigate(Screen.Discovery) }
-        }
-    })
-}
-
-private fun delta(now: Long, prior: Long?): String? = prior?.takeIf { it > 0 }?.let {
+internal fun delta(now: Long, prior: Long?): String? = prior?.takeIf { it > 0 }?.let {
     val change = (now - it).toDouble() / it
     (if (change > 0) "+" else "") + percent(change) + " vs prior period"
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Bento(
-    wide: Boolean,
-    leftWeight: Float = 1f,
-    first: @Composable (Modifier) -> Unit,
-    second: @Composable (Modifier) -> Unit
-) {
-    FlowRow(
-        Modifier.fillMaxWidth(), maxItemsInEachRow = if (wide) 2 else 1,
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        first(if (wide) Modifier.weight(leftWeight) else Modifier.fillMaxWidth())
-        second(if (wide) Modifier.weight(1f) else Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun TopRanks(title: String, data: Summary, dimension: Dimension, controller: AppController, modifier: Modifier) {
+internal fun TopRanks(title: String, data: Summary, dimension: Dimension, controller: AppController, modifier: Modifier, limit: Int = 4) {
     Card(modifier) {
-        Txt(title, 20, weight = FontWeight.SemiBold)
-        val rows = data.ranks(dimension).take(4)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Txt(title, 21, Modifier.weight(1f), weight = FontWeight.SemiBold)
+            EchoButton("Open $title", icon = Res.drawable.lucide_chevron_right, iconOnly = true) {
+                controller.navigate(when (dimension) {
+                    Dimension.Artist -> Screen.Artists
+                    Dimension.Track -> Screen.Tracks
+                    Dimension.Album -> Screen.Albums
+                    Dimension.Device -> Screen.Devices
+                })
+            }
+        }
+        val rows = data.ranks(dimension).take(limit)
         if (rows.isEmpty()) Txt("No names available for this selection.", muted = true)
-        rows.forEach { rank -> RankRow(rank, dimension, controller) }
+        rows.forEachIndexed { index, rank -> RankRow(rank, dimension, controller, position = index + 1, maximum = rows.first().ms) }
     }
 }
 
 @Composable
-private fun RankRow(rank: Rank, dimension: Dimension, controller: AppController, meta: String? = null) {
-    val colors = Echo.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+private fun RankRow(rank: Rank, dimension: Dimension, controller: AppController, meta: String? = null,
+    position: Int? = null, maximum: Long? = null, measure: Long = rank.ms) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable {
         controller.details(Entity(dimension, rank.key, rank.name))
     }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(35.dp).clip(RoundedCornerShape(11.dp)).background(colors.accentSurface),
-            contentAlignment = Alignment.Center) {
-            Txt(rank.name.take(1).uppercase(), 15, weight = FontWeight.SemiBold, color = colors.accent)
-        }
+        if (position != null) Txt(position.toString().padStart(2, '0'), 15, Modifier.widthIn(min = 26.dp),
+            muted = true, numeric = true)
         Column(Modifier.weight(1f)) {
             Txt(rank.name, 14, weight = FontWeight.SemiBold, lines = 1)
             (meta ?: rank.subtitle)?.let { Txt(it, 12, muted = true, lines = 1) }
+            if (maximum != null && maximum > 0) {
+                Spacer(Modifier.height(5.dp))
+                Meter((measure.toDouble() / maximum).toFloat(), Modifier.widthIn(max = 200.dp).fillMaxWidth())
+            }
         }
         Column(horizontalAlignment = Alignment.End) {
             Txt(duration(rank.ms), 13, weight = FontWeight.SemiBold, numeric = true)
@@ -236,10 +172,12 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
             EchoMenu(sort.label, Sort.entries.filter { dimension != Dimension.Track || it != Sort.Unique }, Sort::label) { sort = it }
         }
         Txt("${number(rows.size.toLong())} results", 12, muted = true)
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (prefs.compact) 3.dp else 6.dp),
+        val maximum = remember(summary, dimension) { summary.ranks(dimension).maxOfOrNull { it.ms } }
+        LazyColumn(Modifier.fillMaxSize().clip(EchoShape.panel).background(Echo.current.surface),
+            verticalArrangement = Arrangement.spacedBy(if (prefs.compact) 0.dp else 3.dp),
             contentPadding = PaddingValues(bottom = 25.dp)) {
-            items(rows, key = { it.key }) { rank ->
-                Box(Modifier.clip(RoundedCornerShape(13.dp)).background(Echo.current.surface).padding(horizontal = 11.dp)) {
+            itemsIndexed(rows, key = { _, rank -> rank.key }) { index, rank ->
+                Column(Modifier.padding(horizontal = 15.dp)) {
                     val metadata = listOfNotNull(rank.subtitle, when (sort) {
                         Sort.First -> stamp(rank.first, prefs)
                         Sort.Last -> stamp(rank.last, prefs)
@@ -247,7 +185,8 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
                         Sort.Frequency -> "${rank.activeDays} active days"
                         else -> null
                     }).joinToString(" · ").ifBlank { null }
-                    RankRow(rank, dimension, controller, metadata)
+                    RankRow(rank, dimension, controller, metadata, position = index + 1, maximum = maximum)
+                    Rule()
                 }
             }
         }
@@ -265,7 +204,7 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
             Bento(wide, first = { modifier ->
                 Card(modifier, hero = true) {
                     Txt(stringResource(Res.string.total_time), muted = true)
-                    Txt(duration(s.ms), 40, weight = FontWeight.SemiBold)
+                    Txt(duration(s.ms), if (wide) 48 else 36, numeric = true, weight = FontWeight.Medium)
                     delta(s.ms, data.previous?.ms)?.let { Txt(it, 12, muted = true) }
                     Txt("${number(s.count)} events · ${s.ranks(Dimension.Track).size} tracks · ${s.ranks(Dimension.Album).size} albums")
                     s.ranks(entity.dimension).firstOrNull()?.let { rank ->
@@ -340,8 +279,8 @@ private fun Activity(s: Summary, wide: Boolean) {
     Card(Modifier.fillMaxWidth()) {
         Txt("Listening activity", 21, weight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EchoMenu(grain.label, Granularity.entries, Granularity::label) { grain = it }
-            EchoButton(if (counts) "Events" else "Listening time") { counts = !counts }
+            EchoMenu(grain.label, Granularity.entries, Granularity::label, shape = EchoShape.segment(0, 1)) { grain = it }
+            EchoButton(if (counts) "Events" else "Listening time", shape = EchoShape.segment(1, 1)) { counts = !counts }
         }
         val points = remember(s.timeline, grain) { rollup(s.timeline, grain) }
         SeriesChart(points, counts, line = true, valueLabel = format)
@@ -365,12 +304,25 @@ private fun Activity(s: Summary, wide: Boolean) {
 
 @Composable
 private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
-    Bento(wide, first = { modifier -> Stat("Repeat intensity", percent(s.repeatRate), modifier, "Repeat events among identified tracks") },
-        second = { modifier -> Stat("Artist diversity", percent(s.artistDiversity), modifier, "Normalized listening entropy") })
-    Bento(wide, first = { modifier -> Stat("Track diversity", percent(s.trackDiversity), modifier) },
-        second = { modifier -> Stat("Longest consecutive track run", "${s.longestRepeat}", modifier) })
-    Bento(wide, first = { modifier -> Stat("Shuffle ratio", percent(s.shuffleRate), modifier, "Known shuffle values only") },
-        second = { modifier -> Stat("Skip rate", percent(s.skipRate), modifier, "Known skipped values only") })
+    Card(Modifier.fillMaxWidth(), hero = true) {
+        SectionTitle("Playback behavior", Res.drawable.lucide_audio_waveform)
+        Bento(wide, first = { space ->
+            Column(space, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Stat("Repeat intensity", percent(s.repeatRate), foot = "Repeat events among identified tracks")
+                Meter(s.repeatRate?.toFloat() ?: 0f)
+                Fact("Longest consecutive track run", s.longestRepeat.toString())
+                Fact("Shuffle ratio", percent(s.shuffleRate))
+                Fact("Skip rate", percent(s.skipRate))
+                Txt("Shuffle and skip rates use events with a known flag.", 12, muted = true)
+            }
+        }, second = { space ->
+            Column(space, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Stat("Artist diversity", percent(s.artistDiversity), foot = "How evenly plays are distributed among artists")
+                Meter(s.artistDiversity?.toFloat() ?: 0f)
+                Fact("Track diversity", percent(s.trackDiversity))
+            }
+        })
+    }
     Bento(wide, first = { modifier ->
         InterestCard("Artist phases", "Peak 14-day windows with at least five plays and 35% of listening time.",
             s.phases, Dimension.Artist, modifier, controller)
@@ -380,8 +332,10 @@ private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
     })
     Card(Modifier.fillMaxWidth()) {
         Txt("Artist loyalty", 20, weight = FontWeight.SemiBold)
-        s.ranks(Dimension.Artist).sortedByDescending { it.activeDays }.take(8).forEach { rank ->
-            RankRow(rank, Dimension.Artist, controller, "${rank.activeDays} distinct active days")
+        val loyal = remember(s) { s.ranks(Dimension.Artist).sortedByDescending { it.activeDays }.take(8) }
+        loyal.forEachIndexed { i, rank ->
+            RankRow(rank, Dimension.Artist, controller, "${rank.activeDays} distinct active days",
+                i + 1, loyal.first().activeDays.toLong(), rank.activeDays.toLong())
         }
     }
     Card(Modifier.fillMaxWidth()) {
@@ -414,13 +368,10 @@ private fun Discoveries(s: Summary, prefs: Preferences, controller: AppControlle
     Card(Modifier.fillMaxWidth()) {
         Txt("First recorded listens", 21, weight = FontWeight.SemiBold)
         Txt("First dates are checked against all imported history.", muted = true)
-        EchoMenu(kind.name, listOf(Dimension.Artist, Dimension.Track, Dimension.Album), { it.name }) { kind = it }
+        Segments(listOf(Dimension.Artist, Dimension.Track, Dimension.Album), kind, { it.name }) { kind = it }
         Txt("${number(selected.size.toLong())} first recorded listens in this selection")
         selected.drop(page * 20).take(20).forEach { d ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                EchoButton(d.name, Modifier.weight(1f)) { controller.details(Entity(d.dimension, d.key, d.name)) }
-                Txt(stamp(d.first, prefs), 12, Modifier.padding(start = 11.dp), muted = true)
-            }
+            ActionRow(d.name, stamp(d.first, prefs)) { controller.details(Entity(d.dimension, d.key, d.name)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
@@ -434,12 +385,13 @@ private fun Sessions(s: Summary, state: AppState, controller: AppController) {
     var selected by remember { mutableStateOf<Session?>(null) }
     Card(Modifier.fillMaxWidth()) {
         Txt("Listening sessions", 21, weight = FontWeight.SemiBold)
-        Txt("${number(s.sessionCount)} sessions · ${s.averageSession?.let(::duration) ?: "—"} average span · " +
-            "${s.longestSession?.span?.let(::duration) ?: "—"} longest")
+        Stat("Sessions", number(s.sessionCount))
+        Fact("Average span", s.averageSession?.let(::duration) ?: "—")
+        Fact("Longest session", s.longestSession?.span?.let(::duration) ?: "—")
         Txt("Starts are estimated from playback duration. Inactivity threshold: ${state.preferences.gapMinutes} min.", muted = true)
         s.recentSessions.forEach { session ->
             val start = stamp(session.start, state.preferences)
-            EchoButton("$start · ${duration(session.ms)} listened · ${session.count} events", Modifier.fillMaxWidth()) { selected = session }
+            ActionRow(start, "${duration(session.ms)} listened · ${session.count} events") { selected = session }
         }
     }
     selected?.let { session ->
@@ -463,9 +415,11 @@ private fun Devices(s: Summary, controller: AppController) {
         Txt("Playback platforms", 21, weight = FontWeight.SemiBold)
         Txt("Offline ${percent(s.offlineRate)} · Shuffle ${percent(s.shuffleRate)} · Skipped ${percent(s.skipRate)}", muted = true)
         SeriesChart(s.ranks(Dimension.Device).take(12).map { Point(it.name, it.ms, it.count) }, false, valueLabel = ::duration)
-        s.ranks(Dimension.Device).forEach { rank ->
+        val devices = s.ranks(Dimension.Device)
+        devices.forEachIndexed { index, rank ->
             RankRow(rank, Dimension.Device, controller,
-                "Offline ${percent(rank.offlineRate)} · Shuffle ${percent(rank.shuffleRate)} · Skipped ${percent(rank.skipRate)}")
+                "Offline ${percent(rank.offlineRate)} · Shuffle ${percent(rank.shuffleRate)} · Skipped ${percent(rank.skipRate)}",
+                index + 1, devices.first().ms)
         }
     }
 }
@@ -483,8 +437,11 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
-                FilterRow("Period A") { EchoButton(a.label()) { editing = true } }
-                FilterRow("Period B") { EchoButton(b.label()) { editing = false } }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    Bento(maxWidth >= 520.dp,
+                        first = { space -> PeriodSelector("Period A", a, space) { editing = true } },
+                        second = { space -> PeriodSelector("Period B", b, space) { editing = false } })
+                }
                 Txt("Both periods use the current playback filters.", muted = true)
             }
         }
@@ -498,6 +455,11 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
                     val aDays = a.first!!.daysUntil(a.last!!) + 1
                     val bDays = b.first!!.daysUntil(b.last!!) + 1
                     Card(Modifier.fillMaxWidth()) {
+                        val difference = x.ms - y.ms
+                        val sign = if (difference < 0) "−" else if (difference > 0) "+" else ""
+                        Stat("Listening time change from B to A", sign + duration(kotlin.math.abs(difference)),
+                            foot = if (y.ms > 0) sign + percent(kotlin.math.abs(difference.toDouble() / y.ms)) else "Period B has no listening time")
+                        Rule()
                         CompareRow("Metric", "Period A", "Period B")
                         CompareRow("Listening time", duration(x.ms), duration(y.ms))
                         CompareRow("Time per calendar day", duration(x.ms / aDays), duration(y.ms / bDays))
@@ -536,11 +498,19 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
 }
 
 @Composable
+private fun PeriodSelector(label: String, range: DateRange, modifier: Modifier, edit: () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Txt(label, 15, weight = FontWeight.SemiBold)
+        EchoButton(range.label(), icon = Res.drawable.lucide_calendar_days, onClick = edit)
+    }
+}
+
+@Composable
 private fun CompareRow(label: String, left: String, right: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Txt(label, 13, Modifier.weight(1.5f), muted = true)
-        Txt(left, 14, Modifier.weight(1f), weight = FontWeight.SemiBold)
-        Txt(right, 14, Modifier.weight(1f), weight = FontWeight.SemiBold)
+        Txt(left, 14, Modifier.weight(1f), numeric = true, weight = FontWeight.SemiBold)
+        Txt(right, 14, Modifier.weight(1f), numeric = true, weight = FontWeight.SemiBold)
     }
 }
 
@@ -571,14 +541,29 @@ private fun WrappedScreen(s: Summary, prefs: Preferences) {
     Column(Modifier.fillMaxSize().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val slideContent: @Composable (Int) -> Unit = { i ->
             val slide = slides[i]
-            Card(Modifier.fillMaxSize(), hero = true) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-                    verticalArrangement = Arrangement.Center) {
-                    EchoLogo(Modifier.size(63.dp))
-                    Spacer(Modifier.height(20.dp))
-                    Txt(slide.title, 20, weight = FontWeight.Medium, color = Echo.current.accent)
-                    Txt(slide.value, 52, weight = FontWeight.SemiBold)
-                    slide.detail.forEach { Txt(it, 17, muted = true) }
+            val colors = Echo.current
+            val listSlide = i == 3 || i == 5
+            val darkStage = !listSlide && i % 3 != 1
+            val foreground = if (darkStage) colors.onStage else colors.text
+            val highlight = if (darkStage) colors.signal else colors.accent
+            BoxWithConstraints(Modifier.fillMaxSize().clip(EchoShape.hero)
+                .background(if (darkStage) colors.stage else colors.accentSurface).padding(22.dp)) {
+                val display = if (maxWidth > 680.dp) 72 else 44
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    verticalArrangement = if (listSlide) Arrangement.Top else Arrangement.Center) {
+                    Txt(slide.title, 19, color = foreground)
+                    Spacer(Modifier.height(12.dp))
+                    Txt(slide.value, display, weight = FontWeight.Medium, numeric = true, color = highlight)
+                    slide.detail.forEachIndexed { index, line ->
+                        Spacer(Modifier.height(10.dp))
+                        if (listSlide) {
+                            Rule(highlight.copy(alpha = .32f))
+                            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Txt((index + 2).toString().padStart(2, '0'), 16, color = highlight, numeric = true)
+                                Txt(line, 22, color = foreground)
+                            }
+                        } else Txt(line, 18, color = foreground)
+                    }
                 }
             }
         }

@@ -2,11 +2,11 @@
 
 `composeApp` uses Kotlin Multiplatform, Compose Foundation, Compose Resources, SQLDelight, kotlinx.serialization, kotlinx.datetime, and coroutines.
 
-- `commonMain/kotlin/echostats` contains domain types, calendar filters, the streaming analytics accumulator, and EchoUI.
+- `commonMain/kotlin/echostats` contains domain types, calendar filters, the streaming analytics accumulator, and the EchoUI components in the ui directory.
 - `commonMain/sqldelight` defines the current SQLite schema, migration, and typed queries.
 - `jvmMain/kotlin/echostats` contains the stream-based Spotify importer, SQLDelight repository, application state and shared screens.
 - `desktopMain` supplies the SQLite JDBC driver, AWT launcher, native dialogs, and file picker integration.
-- `androidMain` supplies the Android SQLite driver, Activity/ViewModel, bottom-navigation shell configuration, and Storage Access Framework integration.
+- `androidMain` supplies the Android SQLite driver, Activity/ViewModel, safe drawing insets, and Storage Access Framework integration.
 - `desktopTest` verifies parsing, SQLite imports, duplicate handling, cancellation, migrations, date boundaries and analytical results against synthetic input.
 
 `AppController` receives UI actions and publishes immutable application state with StateFlow. Compose computes query keys from the current route, period, filters and data revision. Query state exposes loading, content and error results. A key change cancels the previous view request. The storage worker serializes database operations outside the UI thread.

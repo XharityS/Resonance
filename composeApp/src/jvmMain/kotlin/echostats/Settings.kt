@@ -14,16 +14,22 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
     val library = (state.library as? Load.Data)?.value
     var confirm by remember { mutableStateOf(false) }
     val periodLabels = Period.entries.filter { it != Period.Custom }.associateWith { periodLabel(it) }
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(13.dp),
+    LazyColumn(Modifier.widthIn(max = 880.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(13.dp),
         contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
                 Txt("Appearance", 21, weight = FontWeight.SemiBold)
-                FilterRow("Theme") { EchoMenu(p.theme.name, ThemeMode.entries, { it.name }) { controller.preferences(p.copy(theme = it)) } }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val inline = maxWidth >= 410.dp
+                    FilterRow("Theme") {
+                        if (inline) Segments(ThemeMode.entries, p.theme, { it.name }) { controller.preferences(p.copy(theme = it)) }
+                        else EchoMenu(p.theme.name, ThemeMode.entries, { it.name }) { controller.preferences(p.copy(theme = it)) }
+                    }
+                }
                 FilterRow("Accent color") { EchoMenu(p.accent.name, Accent.entries, { it.name }) { controller.preferences(p.copy(accent = it)) } }
-                FilterRow("Animations") { EchoButton(if (p.animate) "On" else "Off") { controller.preferences(p.copy(animate = !p.animate)) } }
-                FilterRow("Layout density") { EchoButton(if (p.compact) "Compact" else "Comfortable") { controller.preferences(p.copy(compact = !p.compact)) } }
-                if (showSidebar) FilterRow("Sidebar") { EchoButton(if (p.collapsed) "Collapsed" else "Expanded") { controller.preferences(p.copy(collapsed = !p.collapsed)) } }
+                FilterRow("Animations") { EchoSwitch("Animations", p.animate) { controller.preferences(p.copy(animate = it)) } }
+                FilterRow("Compact layout") { EchoSwitch("Compact layout", p.compact) { controller.preferences(p.copy(compact = it)) } }
+                if (showSidebar) FilterRow("Collapse sidebar") { EchoSwitch("Collapse sidebar", p.collapsed) { controller.preferences(p.copy(collapsed = it)) } }
             }
         }
         item {

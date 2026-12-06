@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,12 +54,13 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
     var page by remember(filters, oldest, state.revision) { mutableStateOf(0) }
     val result = loadData(filters, oldest, page, state.revision) { controller.history(filters, oldest, page) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 570.dp
+        val allowColumns = maxWidth >= 570.dp
+        val compact = !allowColumns || maxWidth < (columns.size * 90).dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             EchoField(search, stringResource(Res.string.search), Modifier.fillMaxWidth(), icon = Res.drawable.lucide_search) { search = it }
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 EchoButton(if (oldest) "Oldest first" else "Newest first") { oldest = !oldest }
-                if (!compact) EchoButton("Columns") { editColumns = true }
+                if (allowColumns) EchoButton("Columns") { editColumns = true }
                 EchoButton("Export filtered JSON", icon = Res.drawable.lucide_download, enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
                     export(filters)
                 }
@@ -75,10 +75,10 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
                     else {
                         val visible = ColumnField.entries.filter { it in columns }
                         if (!compact) HistoryRow(visible, null, state.preferences)
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth().clip(EchoShape.panel).background(Echo.current.surface)) {
                             items(data.events, key = ListeningEvent::id) { event ->
-                                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Echo.current.surface)
-                                    .clickable { selection = event }.padding(vertical = 5.dp)) {
+                                Column(Modifier.fillMaxWidth()
+                                    .clickable { selection = event }.padding(top = if (state.preferences.compact) 1.dp else 5.dp)) {
                                     if (compact) {
                                         Column(Modifier.padding(10.dp)) {
                                             Txt(event.title ?: "Unknown", weight = FontWeight.SemiBold)
@@ -86,6 +86,7 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
                                                 stamp(event.timestamp, state.preferences)).joinToString(" · "), 12, muted = true)
                                         }
                                     } else HistoryRow(visible, event, state.preferences)
+                                    Rule()
                                 }
                             }
                         }

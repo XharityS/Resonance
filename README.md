@@ -39,7 +39,7 @@ Install JDK 21, the Android SDK Platform 36 and Build Tools 35.0.0. Set `ANDROID
 adb install -r composeApp/build/outputs/apk/debug/composeApp-debug.apk
 ```
 
-Android opens ZIP, JSON and folder imports through the system file picker. It stores the history in app-private storage and shares the analytics screens with Desktop. Use the bottom bar to switch screens. Settings can export JSON through the system file picker, and SQLite backup export is available on Android 11 and later.
+Android opens ZIP, JSON and folder imports through the system file picker. It stores the history in app-private storage and shares the analytics screens with Desktop. Compact windows use a bottom bar. Wider windows show a navigation rail or labeled sidebar. Settings can export JSON through the system file picker, and SQLite backup export is available on Android 11 and later.
 
 Run the Android integration tests with an emulator or device connected to `adb`.
 

@@ -8,6 +8,8 @@ The first release covers the local desktop workflow from Spotify import through 
 - [x] Verify XWayland window resizing on Labwc with Pixman and Weston with Mesa llvmpipe.
 - [x] Verify Windows MSI installation, launcher startup with SQLite, and uninstall on a native runner.
 - [x] Build and mount the experimental macOS DMG on Apple silicon.
+- [x] EchoUI 2.0 shared shell, responsive Overview, chart scales, ranked catalogs and grouped settings.
+- [ ] Verify the redesigned shell on Niri with hardware rendering and complete keyboard and screen-reader testing for charts.
 - [ ] Expand Wayland checks to additional compositor configurations and hardware GPU drivers.
 - [ ] Complete Compose Resources localization of analytical screens, dialogs and settings. Add plural resources and explicit language selection.
 - [ ] Database restore interface, user-selected event export, and richer history sorting and contextual actions.

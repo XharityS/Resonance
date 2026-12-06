@@ -1,16 +1,23 @@
 package echostats
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 
-internal fun Modifier.chartPointer(columns: Int, onIndex: (Int?) -> Unit) = pointerInput(columns) {
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent()
-            onIndex(if (event.type == PointerEventType.Exit || size.width == 0) null else
-                event.changes.firstOrNull()?.let { (it.position.x / size.width * columns).toInt().coerceIn(0, columns - 1) })
+@Composable
+internal fun Modifier.chartPointer(columns: Int, onIndex: (Int?) -> Unit): Modifier {
+    val update by rememberUpdatedState(onIndex)
+    return pointerInput(columns) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                update(if (event.type == PointerEventType.Exit || size.width == 0) null else
+                    event.changes.firstOrNull()?.let { (it.position.x / size.width * columns).toInt().coerceIn(0, columns - 1) })
+            }
         }
     }
 }

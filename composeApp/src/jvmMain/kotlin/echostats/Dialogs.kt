@@ -1,14 +1,13 @@
 package echostats
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import echostats.resources.*
@@ -23,7 +22,7 @@ internal expect fun EchoDialog(
 
 @Composable
 internal fun DialogContent(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier) {
+    Column(modifier.clip(EchoShape.panel).background(Echo.current.overlay).padding(16.dp)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -51,14 +50,7 @@ internal fun ImportWizard(stage: ImportStage, controller: AppController, pick: (
             is ImportStage.Reading -> {
                 Txt(if (stage.writing) "Saving playback events…" else "Scanning selected files…", 18)
                 Txt("${number(stage.records)} records read", muted = true)
-                val colors = Echo.current
-                if (stage.target > 0) {
-                    val progress = (stage.records.toDouble() / stage.target).coerceIn(0.0, 1.0).toFloat()
-                    Canvas(Modifier.fillMaxWidth().height(9.dp)) {
-                        drawRoundRect(colors.secondary, cornerRadius = CornerRadius(10f))
-                        drawRoundRect(colors.accent, size = Size(size.width * progress, size.height), cornerRadius = CornerRadius(10f))
-                    }
-                }
+                if (stage.target > 0) Meter((stage.records.toDouble() / stage.target).toFloat())
                 EchoButton(stringResource(Res.string.cancel), onClick = controller::closeImport)
             }
             is ImportStage.Preview -> {
