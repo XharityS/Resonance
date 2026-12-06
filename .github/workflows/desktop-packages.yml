@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # checkout initializes an empty repository before fetching from this SHA-256 remote.
+  GIT_DEFAULT_HASH: sha256
+
 jobs:
   windows:
     runs-on: windows-2022
@@ -17,7 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -77,7 +80,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
