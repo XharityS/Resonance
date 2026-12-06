@@ -24,6 +24,8 @@ On Windows use `gradlew.bat`. The desktop distribution is written to `composeApp
 
 The macOS DMG is experimental. It uses a bundle version derived from the app version with a one-point increase to the major component to meet `jpackage` requirements. Signing for distribution and notarization are pending.
 
+The [Desktop packaging workflow](.github/workflows/desktop-packages.yml) runs the Desktop tests on Windows and macOS. It installs and starts the MSI, verifies that the installed launcher creates a SQLite database, and uninstalls it. The macOS job verifies the DMG checksum and mounts the image to inspect the application bundle.
+
 Linux Desktop is the primary desktop target. A Windows JVM target and MSI configuration are included. The Android app supports Android 8.0 and later. See the roadmap for platform verification.
 
 On Linux with a Wayland session, the standard JDK desktop launcher uses XWayland. EchoStats configures AWT to accept window resize events from non-reparenting XWayland window managers such as Sway and defaults to Skiko’s software renderer in these sessions. You can override it with Skiko’s `SKIKO_RENDER_API` environment variable or the `skiko.renderApi` JVM property. The launcher preserves an explicitly supplied `sun.java2d.uiScale` JVM property on Linux.
