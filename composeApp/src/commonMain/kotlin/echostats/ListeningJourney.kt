@@ -1,0 +1,117 @@
+package echostats
+
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlinx.datetime.LocalDate
+
+/** Effective number of equally weighted categories (Hill number of order one). */
+internal fun effectiveSize(weights: Collection<Long>): Double? {
+    val total = weights.sum().toDouble()
+    if (total == 0.0) return null
+    return exp(-weights.sumOf {
+        val p = it / total
+        if (p > 0) p * ln(p) else 0.0
+    })
+}
+
+/** Fraction of probability mass that would have to move to turn A into B. */
+internal fun turnover(a: Map<String, Long>, b: Map<String, Long>): Double? {
+    val left = a.values.sum().toDouble()
+    val right = b.values.sum().toDouble()
+    if (left == 0.0 || right == 0.0) return null
+    val overlap = a.entries.sumOf { (key, w) -> minOf(w / left, (b[key] ?: 0L) / right) }
+    return (1.0 - overlap).coerceIn(0.0, 1.0)
+}
+
+data class ListeningMonth(
+    val firstDay: LocalDate, val lastDay: LocalDate, val activeDays: Int, val events: Long,
+    val identified: Long, val byPlays: Double?, val byTime: Double?,
+    val turnover: Double?, val returningPlays: Long, val replicatedShift: Boolean
+)
+
+internal class JourneyAccumulator {
+    private val months = mutableListOf<ListeningMonth>()
+    private val seen = hashSetOf<String>()
+    private var previous: Map<String, Long> = emptyMap()
+    private var previousHalves = listOf<Map<String, Long>>()
+    private var halves = List(2) { mutableMapOf<String, Long>() }
+    private var supportedDays = 0
+    private var lastKnownDay: LocalDate? = null
+    private var counts = mutableMapOf<String, Long>()
+    private val time = mutableMapOf<String, Long>()
+    private var first: LocalDate? = null
+    private var last: LocalDate? = null
+    private var days = 0
+    private var events = 0L
+    private var returning = 0L
+
+    fun add(day: LocalDate, event: ListeningEvent) {
+        val start = first
+        if (start != null && (start.year != day.year || start.month != day.month)) {
+            closeMonth()
+        }
+        if (first == null) first = day
+        if (last != day) days++
+        last = day
+        events++
+        val artist = event.artistId ?: return
+        if (lastKnownDay != day) {
+            supportedDays++
+            lastKnownDay = day
+        }
+        val half = halves[supportedDays % 2]
+        half[artist] = (half[artist] ?: 0) + 1
+        counts[artist] = (counts[artist] ?: 0) + 1
+        time[artist] = (time[artist] ?: 0) + event.playedMs
+        if (artist in seen) returning++
+    }
+
+    private fun closeMonth() {
+        val start = first ?: return
+        val prior = months.lastOrNull()?.firstDay
+        val adjacent = prior != null && (start.year - prior.year) * 12 + start.month.ordinal - prior.month.ordinal == 1
+        val supported = supportedDays >= 8
+        val replicated = if (adjacent && supported && previousHalves.size == 2) {
+            val variation = maxOf(turnover(halves[0], halves[1])!!, turnover(previousHalves[0], previousHalves[1])!!)
+            previousHalves.all { old -> halves.all { new -> turnover(old, new)!! > variation + 1e-10 } }
+        } else false
+        months += ListeningMonth(start, requireNotNull(last), days, events, counts.values.sum(),
+            effectiveSize(counts.values), effectiveSize(time.values),
+            if (adjacent) turnover(previous, counts) else null, returning, replicated)
+        seen.addAll(counts.keys)
+        previousHalves = if (supported) halves else emptyList()
+        halves = List(2) { mutableMapOf() }
+        supportedDays = 0
+        lastKnownDay = null
+        previous = counts
+        counts = mutableMapOf()
+        time.clear()
+        first = null
+        last = null
+        days = 0
+        events = 0
+        returning = 0
+    }
+
+    fun finish(): List<ListeningMonth> {
+        closeMonth()
+        return months.toList()
+    }
+}
+
+internal data class ArtistComparison(val turnover: Double?, val playsA: Long, val playsB: Long,
+    val shared: Int, val changes: List<Pair<String, Long>>)
+
+internal fun compareArtists(a: List<Rank>, b: List<Rank>): ArtistComparison {
+    val current = a.associateBy { it.key }
+    val prior = b.associateBy { it.key }
+    val changes = (current.keys + prior.keys).map { key ->
+        val left = current[key]
+        val right = prior[key]
+        (left ?: requireNotNull(right)).name to ((left?.ms ?: 0L) - (right?.ms ?: 0L))
+    }
+    return ArtistComparison(turnover(a.associate { it.key to it.count }, b.associate { it.key to it.count }),
+        a.sumOf { it.count }, b.sumOf { it.count }, current.keys.count { it in prior },
+        changes.filter { it.second > 0 }.sortedByDescending { it.second }.take(4) +
+            changes.filter { it.second < 0 }.sortedBy { it.second }.take(4))
+}

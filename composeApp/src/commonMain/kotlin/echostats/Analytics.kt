@@ -87,7 +87,8 @@ data class Summary(
     val startReasons: List<Point>,
     val endReasons: List<Point>,
     val phases: List<Interest>,
-    val obsessions: List<Interest>
+    val obsessions: List<Interest>,
+    val journey: List<ListeningMonth> = emptyList()
 ) {
     fun ranks(dimension: Dimension) = rankings[dimension].orEmpty()
 }
@@ -185,8 +186,10 @@ class Analytics(
     private val zone: TimeZone,
     private val sessionGapMs: Long,
     private val asOf: LocalDate,
-    private val includeInterest: Boolean = false
+    private val includeInterest: Boolean = false,
+    includeJourney: Boolean = false
 ) {
+    private val journey = if (includeJourney) JourneyAccumulator() else null
     private val totals = Counter()
     private val ranks = Dimension.entries.associateWith { linkedMapOf<String, RankCounter>() }
     private val days = linkedMapOf<LocalDate, Counter>()
@@ -209,6 +212,7 @@ class Analytics(
         val local = Instant.fromEpochMilliseconds(event.timestamp).toLocalDateTime(zone)
         val day = local.date
         val weekday = day.dayOfWeek.ordinal
+        journey?.add(day, event)
         totals.add(event)
         if (event.playedMs >= 30_000) qualified++
         days.getOrPut(day, ::Counter).add(event)
@@ -323,7 +327,8 @@ class Analytics(
             startReasons.map { (reason, count) -> count.point(reason) },
             endReasons.map { (reason, count) -> count.point(reason) },
             if (includeInterest) interest(Dimension.Artist, ordered) else emptyList(),
-            if (includeInterest) interest(Dimension.Track, ordered) else emptyList()
+            if (includeInterest) interest(Dimension.Track, ordered) else emptyList(),
+            journey?.finish().orEmpty()
         )
     }
 }
