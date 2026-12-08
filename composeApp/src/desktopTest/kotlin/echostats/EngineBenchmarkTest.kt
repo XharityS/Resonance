@@ -18,7 +18,9 @@ class EngineBenchmarkTest {
         }
         for (size in sizes) {
             val elapsed = measureTimeMillis {
-                val engine = Analytics(TimeZone.UTC, 1800000, LocalDate(2030, 1, 1), includeInterest = true, includeJourney = true)
+                val boundaries = SessionBoundaries(1800000)
+                repeat(size) { boundaries.add(it * 120000L, 60000L) }
+                val engine = Analytics(TimeZone.UTC, boundaries, LocalDate(2030, 1, 1), includeInterest = true, includeJourney = true)
                 repeat(size) { engine.add(templates[it % templates.size].copy(timestamp = it * 120000L)) }
                 val result = engine.finish()
                 assertEquals(size.toLong(), result.count)

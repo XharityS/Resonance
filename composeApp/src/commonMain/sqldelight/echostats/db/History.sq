@@ -111,6 +111,22 @@ WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :mini
   AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
 ORDER BY played_at, fingerprint, occurrence;
 
+filteredIntervals:
+SELECT played_at, duration_ms FROM listening_event
+WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs
+  AND (:artistId IS NULL OR artist_id = :artistId)
+  AND (:trackId IS NULL OR track_id = :trackId)
+  AND (:albumId IS NULL OR album_id = :albumId)
+  AND (:deviceName IS NULL OR device = :deviceName)
+  AND (:countryCode IS NULL OR country = :countryCode)
+  AND (:contentKind IS NULL OR kind = :contentKind)
+  AND (:shuffleFlag IS NULL OR shuffle = :shuffleFlag)
+  AND (:skippedFlag IS NULL OR skipped = :skippedFlag)
+  AND (:offlineFlag IS NULL OR offline = :offlineFlag)
+  AND (:incognitoFlag IS NULL OR incognito = :incognitoFlag)
+  AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
+ORDER BY played_at, fingerprint, occurrence;
+
 historyPage:
 SELECT * FROM listening_event
 WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs

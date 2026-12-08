@@ -20,13 +20,12 @@ class AnalyticsTest {
 
     @Test
     fun nullableFlagsEntropyAndSessionThreshold() {
-        val analytics = Analytics(TimeZone.UTC, 30 * 60_000L, LocalDate(2026, 1, 2))
         val first = event("2026-01-01T22:00:00Z", "one", true)
         val second = event("2026-01-01T22:30:30Z", "one", null)
         val third = event("2026-01-02T00:00:30Z", "two", false)
         val discovery = Discovery(Dimension.Track, requireNotNull(third.trackId), "Track two", third.timestamp)
         val alreadyKnown = Discovery(Dimension.Track, requireNotNull(first.trackId), "Track one", first.timestamp - 1)
-        listOf(first, second, third).forEach(analytics::add)
+        val analytics = analyze(listOf(first, second, third), 30 * 60_000L)
         val result = analytics.finish(listOf(discovery, alreadyKnown))
         assertEquals(90_000L, result.ms)
         assertEquals(2L, result.sessionCount)
@@ -39,6 +38,26 @@ class AnalyticsTest {
         assertEquals(1.0, diversity(listOf(1, 1)))
         assertNull(diversity(emptyList()))
         assertNull(ratio(0, 0))
+    }
+
+    @Test fun lateIntervalJoinsMultipleSessionsAndTheirTransitions() {
+        val seed = event("2026-01-01T22:00:00Z", "one", null)
+        val rows = listOf(10L to 5L, 30L to 2L, 55L to 2L, 55L to 45L, 70L to 5L)
+            .map { (end, duration) -> seed.copy(timestamp = end, playedMs = duration, artistId = "artist") }
+        val result = analyze(rows, 5).finish()
+        assertEquals(2L, result.sessionCount)
+        assertEquals(listOf(1L, 4L), result.recentSessions.map { it.count })
+        assertEquals(50L, result.longestSession?.span)
+        assertEquals(54L, result.longestSession?.ms)
+        assertEquals(2L, result.sequence?.eligible)
+        assertEquals(3L, analyze(rows.filter { it.playedMs != 45L }.dropLast(1), 5).finish().sessionCount)
+    }
+
+    private fun analyze(rows: List<ListeningEvent>, gapMs: Long): Analytics {
+        val boundaries = SessionBoundaries(gapMs)
+        rows.forEach { boundaries.add(it.timestamp, it.playedMs) }
+        return Analytics(TimeZone.UTC, boundaries, LocalDate(2026, 1, 2), includeInterest = true)
+            .also { rows.forEach(it::add) }
     }
 
     private fun event(time: String, track: String, skipped: Boolean?) = requireNotNull(parseSpotify(

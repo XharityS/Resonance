@@ -17,6 +17,33 @@ import kotlinx.serialization.json.*
 class ImportStoreTest {
     private val today = LocalDate(2026, 1, 16)
 
+    @Test fun filteringOutAnOverlappingPlaybackRestoresTheSessionBreak() = runBlocking {
+        temp { root ->
+            val rows = listOf(
+                Triple("10:10", 60_000, "phone"),
+                Triple("10:40", 60_000, "phone"),
+                Triple("10:45", 35 * 60_000, "desktop")
+            ).map { (end, ms, device) ->
+                buildJsonObject {
+                    put("ts", "2026-01-01T${end}:00Z")
+                    put("ms_played", ms)
+                    put("platform", device)
+                    put("master_metadata_track_name", "Synthetic track")
+                }
+            }
+            val file = root.resolve("sessions.json").apply { writeText(JsonArray(rows).toString()) }
+            openDesktopStore(root.resolve("history.db")).use { store ->
+                assertEquals(3L, store.import(desktopImport(listOf(file))).added)
+                val gap = 5 * 60_000L
+                val all = store.summary(Filters(), TimeZone.UTC, gap, today)
+                assertEquals(1L, all.sessionCount)
+                assertEquals(36 * 60_000L, all.longestSession?.span)
+                val phone = store.summary(Filters(device = "phone"), TimeZone.UTC, gap, today)
+                assertEquals(2L, phone.sessionCount)
+            }
+        }
+    }
+
     @Test
     fun streamSelectionCanBeReopenedForPreviewAndImport() = runBlocking {
         temp { root ->

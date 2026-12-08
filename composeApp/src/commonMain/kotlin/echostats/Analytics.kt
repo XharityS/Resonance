@@ -182,10 +182,28 @@ private class SessionCounter(event: ListeningEvent) {
         artists.maxByOrNull { it.value }?.key, devices.toList())
 }
 
+/** Feed selected intervals in end-time order before aggregating the same selection. */
+internal class SessionBoundaries(private val gapMs: Long) {
+    private val ends = ArrayDeque<Long>()
+
+    fun add(end: Long, duration: Long) {
+        val start = end - duration
+        // This interval connects every trailing component it reaches, even across earlier gaps.
+        while (ends.isNotEmpty() && start - ends.last() <= gapMs) ends.removeLast()
+        ends.addLast(end)
+    }
+
+    fun startsSession(end: Long): Boolean {
+        if (ends.isEmpty() || end <= ends.first()) return false
+        ends.removeFirst()
+        return true
+    }
+}
+
 /** Accepts events ordered by playback end time. Retains aggregates and the most recent sessions. */
-class Analytics(
+internal class Analytics(
     private val zone: TimeZone,
-    private val sessionGapMs: Long,
+    private val boundaries: SessionBoundaries,
     private val asOf: LocalDate,
     private val includeInterest: Boolean = false,
     includeJourney: Boolean = false
@@ -238,8 +256,7 @@ class Analytics(
         lastTrack = event.trackId
         longestRepeat = maxOf(longestRepeat, consecutive)
 
-        val active = session
-        val newSession = active == null || event.timestamp - event.playedMs - active.end > sessionGapMs
+        val newSession = session == null || boundaries.startsSession(event.timestamp)
         transitions?.add(event, newSession)
         if (newSession) {
             closeSession()

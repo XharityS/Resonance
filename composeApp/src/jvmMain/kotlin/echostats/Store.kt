@@ -69,7 +69,20 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
         val firsts = discoveries ?: history.discoveries { dimension, id, name, first ->
             Discovery(Dimension.entries[dimension.toInt()], requireNotNull(id), name ?: "Unknown", requireNotNull(first))
         }.executeAsList().also { discoveries = it }
-        val analyzer = Analytics(zone, gapMs, asOf, interest, journey)
+        val boundaries = SessionBoundaries(gapMs)
+        val intervals = history.filteredIntervals(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
+            filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(), filters.skipped.asDb(),
+            filters.offline.asDb(), filters.incognito.asDb(), filters.search)
+        intervals.execute { cursor ->
+            var row = 0
+            while (cursor.next().value) {
+                if (row++ % 128 == 0) context.ensureActive()
+                val interval = intervals.mapper(cursor)
+                boundaries.add(interval.played_at, interval.duration_ms)
+            }
+            QueryResult.Unit
+        }.value
+        val analyzer = Analytics(zone, boundaries, asOf, interest, journey)
         stream(filters, context::ensureActive, analyzer::add)
         analyzer.finish(firsts).also {
             context.ensureActive()

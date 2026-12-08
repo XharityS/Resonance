@@ -23,7 +23,8 @@ The application currently provides a subset of the full EchoStats specification.
 
 - [x] Experimental monthly artist distributions, change evidence and normalized period comparisons.
 - [x] Compare net and cumulative artist-share movement across four supported months, with synthetic drift and reversal tests.
-- [ ] Calibrate change sensitivity on noisy histories and measure on budget Android hardware. Investigate overlapping sessions and longer-term era segmentation.
+- [ ] Calibrate change sensitivity on noisy histories and measure on budget Android hardware. Investigate longer-term era segmentation.
 
 - [x] Bounded within-session artist transition analysis with destination popularity and cross-session support.
 - [x] Circular end-hour concentration by event count or reported duration.
+- [x] Reconstruct sessions across overlapping playback intervals in the filtered history.

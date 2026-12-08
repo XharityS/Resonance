@@ -12,7 +12,7 @@ Extended history provides playback ends, reported time and sometimes service ide
 | Repeat intensity and runs | Distinct tracks relative to identified plays depends on selection length. Runs depend on playback-end order and missing identity. |
 | Artist and track entropy | Normalized Shannon entropy describes evenness relative to the observed catalog. Two equally frequent artists and twenty equally frequent artists both score one. |
 | Loyalty, phases and obsessions | Active days increase with opportunity. A threshold of 35% in 14 days misses a coordinated shift among several artists. A 7-day peak near a filter boundary sees only part of its window. Retain the named legacy metrics for continuity. |
-| Sessions, streaks and peak hours | Session spans depend on the assumed inactivity gap and late-arriving overlapping intervals. Streaks count local calendar days. Peaks assign all time to the local end hour. All three are sensitive to missing coverage. |
+| Sessions, streaks and peak hours | Session spans depend on the chosen inactivity gap and the accuracy of inferred playback starts. Streaks count local calendar days. Peaks assign all time to the local end hour. All three are sensitive to missing coverage. |
 | Discovery and comparisons | First recorded listens depend on imported coverage. Absolute differences across unequal periods conflate volume and composition. Per-day time adjusts for period length but does not characterize a redistribution between artists. |
 
 ## Monthly artist distributions
@@ -50,13 +50,15 @@ Activity searches all 24 local end-hour starts for the shortest contiguous circu
 
 Journey updates sparse counts, times and half-month histograms in expected constant time per event. Closing a month compares its artists with the previous month in linear time in their combined cardinality. Additional working storage is O(U + M), for U identified artists seen across the selection and M monthly outputs, including the current and previous sparse distributions. The base engine still has its own entity, day and session aggregates. Journey keeps no event list. The legacy entity-day interest windows and the monthly model are independently optional. Overview requests neither. Compare's artist maps and change ranking are built on a background dispatcher.
 
+Before aggregating a filtered selection, scan its end times and durations in playback-end order. Each interval replaces the trailing session ends it overlaps or reaches within the inactivity threshold. Each end is inserted and removed at most once. This pass costs O(N) time and retains one timestamp per provisional session. The event pass uses those final boundaries for session summaries and artist transitions. Parallel device durations still contribute separately to total playback time.
+
 The SQLite worker serializes summary reads and writes. The two-entry FIFO summary cache keys on filters, zone, session threshold, date, revision and requested analyses. Successful import and clear discard cached snapshots. Recalculation changes the revision. Cancellation is checked during cursor traversal and before publishing a completed cache entry.
 
 ## Verification and limits
 
 Tests cover identical proportions under rescaling, equal categories, changed ensembles, a return, an isolated spike, one artist, missing metadata, zero time, short samples, empty history and a gap in calendar coverage. Integration tests compare core metrics with the monthly model enabled and disabled and exercise cache invalidation. Existing regression tests cover DST bounds, repeat runs, nullable flags, persisted imports and session thresholds.
 
-Further work includes session reconstruction across overlapping intervals, longer recurring motifs and rhythm by start/end interval. Identifying longer eras across several month boundaries and evaluating detection sensitivity with noisy or gradual shifts require additional validation.
+Further work includes longer recurring motifs and rhythm by start/end interval. Identifying longer eras across several month boundaries and evaluating detection sensitivity with noisy or gradual shifts require additional validation.
 
 ### Streaming benchmark
 
