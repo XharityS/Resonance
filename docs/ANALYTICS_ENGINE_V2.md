@@ -42,6 +42,10 @@ Keep the most recent 4,096 eligible directed edges. Show both that sample size N
 
 The chronological pass needs constant work per event and a bounded edge deque. Final counting needs O(K) memory and at most O(K log K) sorting work for K retained edges. The cap trades historical reach for predictable cost on mobile. Overview, Compare and Listening journey do not allocate the deque.
 
+## Daily concentration
+
+Activity searches all 24 local end-hour starts for the shortest contiguous circular band whose mass reaches at least half the total. The upper endpoint is exclusive. Switching the chart between event counts and reported milliseconds changes the weights. Zero total gives no band. Ties report the number of shortest windows instead of singling one out. Uniform activity yields 24 equally short 12-hour windows. One observation gives a one-hour band and says little about a lasting habit. This summarizes the selected observations, including repeated local hours across daylight-saving changes. Playback duration is attributed to the end hour just as in the original chart. At most 576 additions are needed and the result is remembered across recompositions.
+
 ## Execution
 
 Journey updates sparse counts, times and half-month histograms in expected constant time per event. Closing a month compares its artists with the previous month in linear time in their combined cardinality. Additional working storage is O(U + M), for U identified artists seen across the selection and M monthly outputs, including the current and previous sparse distributions. The base engine still has its own entity, day and session aggregates. Journey keeps no event list. The legacy entity-day interest windows and the monthly model are independently optional. Overview requests neither. Compare's artist maps and change ranking are built on a background dispatcher.

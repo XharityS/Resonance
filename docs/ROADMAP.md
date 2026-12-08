@@ -26,3 +26,4 @@ The application currently provides a subset of the full EchoStats specification.
 - [ ] Calibrate change sensitivity on noisy histories and measure on budget Android hardware. Investigate overlapping sessions and longer-term era segmentation.
 
 - [x] Bounded within-session artist transition analysis with destination popularity and cross-session support.
+- [x] Circular end-hour concentration by event count or reported duration.

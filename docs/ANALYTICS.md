@@ -28,3 +28,5 @@ Spotify exports typically lack full track durations. EchoStats displays reported
 Listening journey and Compare add artist-share turnover, effective artist counts and monthly return evidence. Definitions and coverage limits are in [Analytics Engine 2.0](ANALYTICS_ENGINE_V2.md).
 
 Listening patterns also compares observed artist-to-artist transition rates with each destination’s overall frequency, using a bounded sample of eligible within-session transitions. [Definitions and limitations](ANALYTICS_ENGINE_V2.md#recurring-artist-transitions)
+
+Activity also reports the shortest circular band containing at least half of events or reported listening time by local end hour. [Daily concentration](ANALYTICS_ENGINE_V2.md#daily-concentration)

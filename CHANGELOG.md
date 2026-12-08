@@ -9,6 +9,7 @@ Dates below reflect repository history, not published release dates. Versions be
 ## [Unreleased]
 
 ### Added
+- Activity identifies the shortest local-hour window covering half of the selected playback time or events, including overnight windows and ties.
 - Listening patterns shows recurring artist-to-artist transitions, their session counts and a destination-frequency baseline.
 - Listening journey shows the net change in artist shares over three monthly transitions alongside the total movement, including reversals.
 

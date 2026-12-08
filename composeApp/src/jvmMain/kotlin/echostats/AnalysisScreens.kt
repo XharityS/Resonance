@@ -308,6 +308,15 @@ private fun Activity(s: Summary, wide: Boolean) {
         Card(modifier) {
             SectionTitle("Time of day", Res.drawable.lucide_clock_3)
             SeriesChart(s.hours, counts, valueLabel = format)
+            val band = remember(s.hours, counts) { halfMassBand(s.hours.map { if (counts) it.count else it.ms }) }
+            if (band != null) {
+                val metric = if (counts) "events" else "reported listening time"
+                val start = band.starts.singleOrNull()
+                val interval = if (start == null) "${band.starts.size} equally short windows" else
+                    "${s.hours[start].label}–${s.hours[(start + band.width) % 24].label}"
+                Fact("Shortest window covering half of $metric", "${band.width} h")
+                Txt("$interval · grouped by local playback end hour", 13, muted = true)
+            }
         }
     }, second = { modifier ->
         Card(modifier) {
