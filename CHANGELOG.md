@@ -9,6 +9,7 @@ Dates below reflect repository history, not published release dates. Versions be
 ## [Unreleased]
 
 ### Added
+- Listening patterns shows recurring artist-to-artist transitions, their session counts and a destination-frequency baseline.
 - Listening journey shows the net change in artist shares over three monthly transitions alongside the total movement, including reversals.
 
 ### Changed

@@ -34,6 +34,14 @@ Let D be the total variation distance above. Net change is D(first,last), rangin
 
 In a controlled two-artist example, moving 12.5 percentage points in the same direction each month gives 37.5% net change and 37.5% total movement. A complete switch followed by a return gives 0% net change and 200% total movement. Tests also cover sparse months, gaps, and rolling the baseline forward.
 
+## Recurring artist transitions
+
+Listening patterns takes adjacent playback-end-ordered events in the filtered cursor. Both must be music with artist identities, in the same reconstructed session. Equal end times and pairs whose inferred playback intervals overlap are skipped. Unknown identity and non-music events break the chain. Filtering can remove intervening plays, so these edges describe the selection. Shuffle, queues and imprecise timestamps limit any inference about deliberate choice.
+
+Keep the most recent 4,096 eligible directed edges. Show both that sample size N and the lifetime eligible count within the selection. For A → B, compare nAB / nA-out with nB-in / N. Self-transitions stay in both denominators. Display distinct-artist pairs observed in at least two sessions with positive excess above the independent-endpoints expectation. Rank by nAB − nA-out × nB-in / N, with stable identity tie-breaks. Using excess counts favors repeated evidence over a large ratio from a rare pair. The two-session rule is a display safeguard. This descriptive comparison is neither a significance test nor an acoustic similarity estimate.
+
+The chronological pass needs constant work per event and a bounded edge deque. Final counting needs O(K) memory and at most O(K log K) sorting work for K retained edges. The cap trades historical reach for predictable cost on mobile. Overview, Compare and Listening journey do not allocate the deque.
+
 ## Execution
 
 Journey updates sparse counts, times and half-month histograms in expected constant time per event. Closing a month compares its artists with the previous month in linear time in their combined cardinality. Additional working storage is O(U + M), for U identified artists seen across the selection and M monthly outputs, including the current and previous sparse distributions. The base engine still has its own entity, day and session aggregates. Journey keeps no event list. The legacy entity-day interest windows and the monthly model are independently optional. Overview requests neither. Compare's artist maps and change ranking are built on a background dispatcher.
@@ -44,7 +52,7 @@ The SQLite worker serializes summary reads and writes. The two-entry FIFO summar
 
 Tests cover identical proportions under rescaling, equal categories, changed ensembles, a return, an isolated spike, one artist, missing metadata, zero time, short samples, empty history and a gap in calendar coverage. Integration tests compare core metrics with the monthly model enabled and disabled and exercise cache invalidation. Existing regression tests cover DST bounds, repeat runs, nullable flags, persisted imports and session thresholds.
 
-Further work includes session reconstruction across overlapping intervals, sequence analysis and rhythm by start/end interval. Identifying longer eras across several month boundaries and evaluating detection sensitivity with noisy or gradual shifts require additional validation.
+Further work includes session reconstruction across overlapping intervals, longer recurring motifs and rhythm by start/end interval. Identifying longer eras across several month boundaries and evaluating detection sensitivity with noisy or gradual shifts require additional validation.
 
 ### Streaming benchmark
 

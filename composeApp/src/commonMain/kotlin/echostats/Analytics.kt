@@ -88,7 +88,8 @@ data class Summary(
     val endReasons: List<Point>,
     val phases: List<Interest>,
     val obsessions: List<Interest>,
-    val journey: List<ListeningMonth> = emptyList()
+    val journey: List<ListeningMonth> = emptyList(),
+    val sequence: ArtistSequence? = null
 ) {
     fun ranks(dimension: Dimension) = rankings[dimension].orEmpty()
 }
@@ -189,6 +190,7 @@ class Analytics(
     private val includeInterest: Boolean = false,
     includeJourney: Boolean = false
 ) {
+    private val transitions = if (includeInterest) ArtistTransitions() else null
     private val journey = if (includeJourney) JourneyAccumulator() else null
     private val totals = Counter()
     private val ranks = Dimension.entries.associateWith { linkedMapOf<String, RankCounter>() }
@@ -237,7 +239,9 @@ class Analytics(
         longestRepeat = maxOf(longestRepeat, consecutive)
 
         val active = session
-        if (active == null || event.timestamp - event.playedMs - active.end > sessionGapMs) {
+        val newSession = active == null || event.timestamp - event.playedMs - active.end > sessionGapMs
+        transitions?.add(event, newSession)
+        if (newSession) {
             closeSession()
             session = SessionCounter(event)
         }
@@ -328,7 +332,7 @@ class Analytics(
             endReasons.map { (reason, count) -> count.point(reason) },
             if (includeInterest) interest(Dimension.Artist, ordered) else emptyList(),
             if (includeInterest) interest(Dimension.Track, ordered) else emptyList(),
-            journey?.finish().orEmpty()
+            journey?.finish().orEmpty(), transitions?.finish()
         )
     }
 }

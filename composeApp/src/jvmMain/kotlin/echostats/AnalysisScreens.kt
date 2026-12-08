@@ -342,6 +342,18 @@ private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
             }
         })
     }
+    s.sequence?.let { sequence ->
+        Card(Modifier.fillMaxWidth()) {
+            SectionTitle("Recurring artist transitions", Res.drawable.lucide_arrow_left_right)
+            Txt("Latest ${number(sequence.sampled.toLong())} of ${number(sequence.eligible)} eligible transitions within sessions. Percentages describe the filtered history.", 13, muted = true)
+            if (sequence.links.isEmpty()) Txt("No above-baseline artist pair appeared in two different sessions.", muted = true)
+            sequence.links.forEach { link ->
+                Rule()
+                Txt("${link.from} → ${link.to}", 16, weight = FontWeight.SemiBold)
+                Txt("${link.count} transitions in ${link.sessions} sessions · ${percent(link.count.toDouble() / link.outgoing)} of transitions from ${link.from}, versus ${percent(link.incoming.toDouble() / sequence.sampled)} ending at ${link.to} overall.", 13, muted = true)
+            }
+        }
+    }
     Bento(wide, first = { modifier ->
         InterestCard("Artist phases", "Peak 14-day windows with at least five plays and 35% of listening time.",
             s.phases, Dimension.Artist, modifier, controller)
