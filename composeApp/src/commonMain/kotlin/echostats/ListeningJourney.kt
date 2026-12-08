@@ -25,16 +25,19 @@ internal fun turnover(a: Map<String, Long>, b: Map<String, Long>): Double? {
 
 data class ArtistShift(val name: String, val shareChange: Double)
 
+data class MixPath(val start: LocalDate, val endpointChange: Double, val totalMovement: Double)
+
 data class ListeningMonth(
     val firstDay: LocalDate, val lastDay: LocalDate, val activeDays: Int, val events: Long,
     val identified: Long, val byPlays: Double?, val byTime: Double?,
     val turnover: Double?, val returningPlays: Long, val replicatedShift: Boolean,
-    val largestGain: ArtistShift?, val largestLoss: ArtistShift?
+    val largestGain: ArtistShift?, val largestLoss: ArtistShift?, val path: MixPath? = null
 )
 
 internal class JourneyAccumulator {
     private val months = mutableListOf<ListeningMonth>()
     private val seen = hashSetOf<String>()
+    private val supportedHistory = ArrayDeque<Map<String, Long>>()
     private var previous: Map<String, Long> = emptyMap()
     private var previousHalves = listOf<Map<String, Long>>()
     private var halves = List(2) { mutableMapOf<String, Long>() }
@@ -91,9 +94,17 @@ internal class JourneyAccumulator {
                 if (change < (loss?.shareChange ?: 0.0)) loss = ArtistShift(names.getValue(key), change)
             }
         }
+        val step = if (adjacent) turnover(previous, counts) else null
+        if (!supported || !adjacent) supportedHistory.clear()
+        val path = if (supportedHistory.size == 3) {
+            val startMonth = months[months.size - 3]
+            val movement = months[months.size - 2].turnover!! + months.last().turnover!! + requireNotNull(step)
+            MixPath(startMonth.firstDay, requireNotNull(turnover(supportedHistory.removeFirst(), counts)), movement)
+        } else null
+        if (supported) supportedHistory.addLast(counts)
         months += ListeningMonth(start, requireNotNull(last), days, events, identified,
             effectiveSize(counts.values), effectiveSize(time.values),
-            if (adjacent) turnover(previous, counts) else null, returning, replicated, gain, loss)
+            step, returning, replicated, gain, loss, path)
         seen.addAll(counts.keys)
         previousHalves = if (supported) halves else emptyList()
         halves = List(2) { mutableMapOf() }

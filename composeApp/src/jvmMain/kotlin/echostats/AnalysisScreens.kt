@@ -584,6 +584,13 @@ private fun JourneyScreen(months: List<ListeningMonth>) {
                     }
                     if (month.replicatedShift) Txt("Artist mix changed across both alternating-day samples. Each cross-month difference exceeded variation within either month.", 13, muted = true)
                 }
+                month.path?.let { path ->
+                    Rule()
+                    Txt("Since ${path.start.toString().substringBeforeLast("-")}", 16, weight = FontWeight.SemiBold)
+                    Fact("Net artist mix change", percent(path.endpointChange))
+                    Fact("Sum of three monthly changes", percent(path.totalMovement))
+                    Txt("A larger sum means some movement reversed along the way. The sum can exceed 100%.", 13, muted = true)
+                }
             }
         }
     }

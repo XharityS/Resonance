@@ -8,6 +8,9 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ## [Unreleased]
 
+### Added
+- Listening journey shows the net change in artist shares over three monthly transitions alongside the total movement, including reversals.
+
 ### Changed
 - Replaced Wrapped slides with Listening journey, a monthly view of effective artist counts, returning plays and changes in artist mix. Compare now reports artist share turnover alongside time differences.
 - Reuse the two most recent analytical summaries across compatible screens.

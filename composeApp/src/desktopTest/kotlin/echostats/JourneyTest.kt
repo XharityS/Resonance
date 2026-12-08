@@ -35,6 +35,40 @@ class JourneyTest {
         assertFalse(sample(listOf(a, a.dropLast(1) + "rare")).last().replicatedShift)
     }
 
+    @Test fun gradualDriftAndReversals() {
+        fun mix(b: Int) = List(16) { if (it < b) "b" else "a" }
+        val drift = sample(listOf(0, 2, 4, 6).map(::mix))
+        assertTrue(drift.take(3).all { it.path == null })
+        assertEquals(0.125, drift.last().turnover)
+        assertEquals(0.375, drift.last().path!!.endpointChange)
+        assertEquals(0.375, drift.last().path!!.totalMovement)
+        val reversal = sample(listOf(0, 16, 16, 0).map(::mix)).last().path!!
+        assertEquals(0.0, reversal.endpointChange)
+        assertEquals(2.0, reversal.totalMovement)
+    }
+
+    @Test fun slowShiftCanAccumulateBelowAlternatingDayVariation() {
+        val noisyMonths = (0..3).map { month ->
+            List(16) { day ->
+                val bDays = month + if (day % 2 == 0) 2 else 0
+                if (day / 2 < bDays) "b" else "a"
+            }
+        }
+        val result = sample(noisyMonths)
+        assertTrue(result.none { it.replicatedShift })
+        assertEquals(0.375, result.last().path!!.endpointChange)
+        assertEquals(0.375, result.last().path!!.totalMovement)
+    }
+
+    @Test fun pathRequiresFourSupportedConsecutiveMonths() {
+        val full = List(16) { "a" }
+        val records = sample(listOf(full, full, full, listOf("a"), full, full, full, full, full))
+        assertTrue(records.take(7).all { it.path == null })
+        assertEquals(LocalDate(2025, 5, 1), records[7].path!!.start)
+        assertEquals(LocalDate(2025, 6, 1), records[8].path!!.start)
+        assertTrue(sample(List(4) { full }, gap = 1).all { it.path == null })
+    }
+
     @Test fun gapsUnknownsAndDifferentWeights() {
         assertTrue(sample(emptyList()).isEmpty())
         val month = sample(listOf(listOf("a", "b", null))).single()

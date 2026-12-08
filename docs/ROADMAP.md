@@ -22,4 +22,5 @@ The first release covers the local desktop workflow from Spotify import through 
 The application currently provides a subset of the full EchoStats specification. Core workflows should remain usable offline as the remaining functionality is added.
 
 - [x] Experimental monthly artist distributions, change evidence and normalized period comparisons.
-- [ ] Validate change sensitivity on gradual shifts, sparse histories and budget Android hardware. Investigate overlapping sessions and longer-term era segmentation.
+- [x] Compare net and cumulative artist-share movement across four supported months, with synthetic drift and reversal tests.
+- [ ] Calibrate change sensitivity on noisy histories and measure on budget Android hardware. Investigate overlapping sessions and longer-term era segmentation.

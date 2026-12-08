@@ -26,6 +26,14 @@ Listening journey consumes the existing ordered, filtered stream in the selected
 
 Calendar months provide recognizable boundaries and bounded working storage. Total variation has a direct share interpretation and decomposes by artist. Jensen–Shannon divergence is also symmetric but lacks that simple percentage-point explanation. An event-level significance test would treat related plays as independent. A latent-state model with fitted boundaries needs calibration on independent histories before its labels could be interpreted reliably. Both the numeric distance and its underlying counts stay visible when the support guard precludes a change flag.
 
+## Tracking drift across three monthly transitions
+
+Journey also compares the first and last artist distributions in a rolling span of four consecutive calendar months. Each month needs at least eight distinct days with identified plays. A missing or under-supported month resets this span. The calculation uses the existing monthly play shares and stores at most three preceding count maps.
+
+Let D be the total variation distance above. Net change is D(first,last), ranging from 0 to 100%. Total movement is the sum of the three adjacent distances, ranging from 0 to 300%. By the triangle inequality, net change cannot exceed total movement apart from floating-point rounding. A larger sum records reversals in one or more artist shares, which can reflect ordinary sampling noise. Similar numbers alone do not distinguish a single jump from a gradual shift: read them alongside the three monthly distances. The support rule limits sparse comparisons but does not establish significance.
+
+In a controlled two-artist example, moving 12.5 percentage points in the same direction each month gives 37.5% net change and 37.5% total movement. A complete switch followed by a return gives 0% net change and 200% total movement. Tests also cover sparse months, gaps, and rolling the baseline forward.
+
 ## Execution
 
 Journey updates sparse counts, times and half-month histograms in expected constant time per event. Closing a month compares its artists with the previous month in linear time in their combined cardinality. Additional working storage is O(U + M), for U identified artists seen across the selection and M monthly outputs, including the current and previous sparse distributions. The base engine still has its own entity, day and session aggregates. Journey keeps no event list. The legacy entity-day interest windows and the monthly model are independently optional. Overview requests neither. Compare's artist maps and change ranking are built on a background dispatcher.
@@ -50,3 +58,12 @@ One Linux x86-64 cloud worker, JDK 21, the same deterministic synthetic generato
 | 1,000,000 | 773 | 1,032 | 360,296 | 349,768 |
 
 Memory is Linux VmHWM for the **entire test JVM** after each successive size. It includes earlier cases, runtime and garbage collector activity. These single-run observations support a capacity check. They cannot isolate the model's memory allocation or establish mobile latency. Run the checked-in harness with `ECHOSTATS_ENGINE_BENCH=1 ./gradlew :composeApp:desktopTest --rerun --tests echostats.EngineBenchmarkTest`.
+
+With the four-month calculation enabled, a follow-up run of the same streaming harness recorded the following results.
+
+| Events | Time (ms) | Worker peak (KiB) |
+| ---: | ---: | ---: |
+| 10000 | 115 | 89052 |
+| 100000 | 351 | 133192 |
+| 500000 | 575 | 222252 |
+| 1000000 | 1306 | 368048 |
