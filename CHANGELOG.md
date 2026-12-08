@@ -8,6 +8,10 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ## [Unreleased]
 
+### Changed
+- Replaced Wrapped slides with Listening journey, a monthly view of effective artist counts, returning plays and changes in artist mix. Compare now reports artist share turnover alongside time differences.
+- Reuse the two most recent analytical summaries across compatible screens.
+
 ## [0.3.0-beta.1] - 2026-12-06
 
 ### Added

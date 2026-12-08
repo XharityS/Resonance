@@ -144,6 +144,29 @@ class ImportStoreTest {
         }
     }
 
+    @Test
+    fun summaryCacheTracksImportsClearsAndAnalysisMode() = runBlocking {
+        temp { root ->
+            val file = root.resolve("selection.json").apply { writeText(fixture("extended.json")) }
+            openDesktopStore(root.resolve("db")).use { store ->
+                suspend fun read(journey: Boolean = false) =
+                    store.summary(Filters(), TimeZone.UTC, 1800000, today, journey = journey)
+                assertEquals(0L, read().count)
+                store.import(desktopImport(listOf(file)))
+                val base = read()
+                assertEquals(3L, base.count)
+                assertSame(base, read())
+                val detail = read(true)
+                assertEquals(base.ms, detail.ms)
+                assertEquals(base.rankings, detail.rankings)
+                assertEquals(base.count, detail.journey.sumOf { it.events })
+                assertTrue(base.journey.isEmpty())
+                store.clear()
+                assertTrue(read(true).journey.isEmpty())
+            }
+        }
+    }
+
     private fun fixture(name: String) = requireNotNull(javaClass.getResource("/spotify/$name")).readText()
 
     private fun zip(path: Path, entry: String, data: String) {

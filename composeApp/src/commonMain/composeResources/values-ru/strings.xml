@@ -10,7 +10,7 @@
     <string name="devices">Устройства</string>
     <string name="compare">Сравнение</string>
     <string name="history">История</string>
-    <string name="wrapped">Итоги</string>
+    <string name="wrapped">Динамика предпочтений</string>
     <string name="settings">Настройки</string>
     <string name="import_data">Импорт истории</string>
     <string name="onboarding_title">Ваша история прослушивания</string>

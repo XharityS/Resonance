@@ -15,8 +15,11 @@ The first release covers the local desktop workflow from Spotify import through 
 - [ ] Database restore interface, user-selected event export, and richer history sorting and contextual actions.
 - [ ] Calendar and seasonal visualizations, additional chart types and keyboard chart navigation, and a complete EchoUI component library.
 - [ ] Full discovery return/retention breakdowns, richer session navigation, track-specific consecutive repeats, and expanded comparisons.
-- [ ] Wrapped card PNG export, and complete animation and accessibility audits.
+- [ ] Listening journey report export, and complete animation and accessibility audits.
 - [ ] Optional metadata retrieval with a transparent network policy, request limits, and caching.
 - [ ] Replace the in-memory fingerprint occurrence map with SQLite staging for especially large imports, cache heavy summaries, and evaluate keyset pagination for arbitrary filters. Measure additional datasets and aspect ratios before claiming performance guarantees.
 
 The application currently provides a subset of the full EchoStats specification. Core workflows should remain usable offline as the remaining functionality is added.
+
+- [x] Experimental monthly artist distributions, change evidence and normalized period comparisons.
+- [ ] Validate change sensitivity on gradual shifts, sparse histories and budget Android hardware. Investigate overlapping sessions and longer-term era segmentation.

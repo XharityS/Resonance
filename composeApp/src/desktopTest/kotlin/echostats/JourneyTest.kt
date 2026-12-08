@@ -30,6 +30,8 @@ class JourneyTest {
         assertEquals(listOf(false, false, true, true), result.map { it.replicatedShift })
         assertEquals(listOf(0L, 16L, 0L, 16L), result.map { it.returningPlays })
         assertEquals(1.0, result.last().turnover)
+        assertEquals(0.5, result.last().largestGain?.shareChange)
+        assertEquals(-0.5, result.last().largestLoss?.shareChange)
         assertFalse(sample(listOf(a, a.dropLast(1) + "rare")).last().replicatedShift)
     }
 

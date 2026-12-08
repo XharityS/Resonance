@@ -23,6 +23,9 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
     private val database = EchoDatabase(driver)
     private val history = database.historyQueries
     private val importer = SpotifyImport()
+    private data class SummaryKey(val filters: Filters, val zone: TimeZone, val gap: Long, val today: LocalDate,
+        val interest: Boolean, val journey: Boolean, val revision: Int)
+    private val summaries = linkedMapOf<SummaryKey, Summary>()
     private var discoveries: List<Discovery>? = null
 
     suspend fun preview(files: ImportSelection, progress: (Long) -> Unit = {}) = withContext(worker) {
@@ -54,18 +57,25 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
                 scan.malformedFiles.toLong(), scan.first, scan.last, elapsed, batch)
             ImportResult(scan, added, elapsed)
         }
+        summaries.clear()
         discoveries = null
         result
     }
 
-    suspend fun summary(filters: Filters, zone: TimeZone, gapMs: Long, asOf: LocalDate, interest: Boolean = false): Summary = withContext(worker) {
+    suspend fun summary(filters: Filters, zone: TimeZone, gapMs: Long, asOf: LocalDate, interest: Boolean = false, journey: Boolean = false, revision: Int = 0): Summary = withContext(worker) {
         val context = coroutineContext
+        val key = SummaryKey(filters, zone, gapMs, asOf, interest, journey, revision)
+        summaries[key]?.let { return@withContext it }
         val firsts = discoveries ?: history.discoveries { dimension, id, name, first ->
             Discovery(Dimension.entries[dimension.toInt()], requireNotNull(id), name ?: "Unknown", requireNotNull(first))
         }.executeAsList().also { discoveries = it }
-        val analyzer = Analytics(zone, gapMs, asOf, interest)
+        val analyzer = Analytics(zone, gapMs, asOf, interest, journey)
         stream(filters, context::ensureActive, analyzer::add)
-        analyzer.finish(firsts)
+        analyzer.finish(firsts).also {
+            context.ensureActive()
+            if (summaries.size == 2) summaries.remove(summaries.keys.first())
+            summaries[key] = it
+        }
     }
 
     suspend fun page(filters: Filters, ascending: Boolean, offset: Long, size: Long = 80) = withContext(worker) {
@@ -104,6 +114,7 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
             history.clearEvents()
             history.clearBatches()
         }
+        summaries.clear()
         discoveries = null
     }
 

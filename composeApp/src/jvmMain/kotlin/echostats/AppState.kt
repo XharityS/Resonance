@@ -77,7 +77,7 @@ internal sealed interface ImportStage {
 }
 
 internal data class HistoryPage(val events: List<ListeningEvent>, val total: Long)
-internal data class Dashboard(val current: Summary, val previous: Summary?)
+internal data class Dashboard(val current: Summary, val previous: Summary?, val comparison: ArtistComparison? = null)
 internal data class LibraryState(val batches: List<Import_batch>, val countries: List<String>, val count: Long)
 
 internal data class AppState(
@@ -220,10 +220,16 @@ internal class AppController(private val store: Store, private val scope: Corout
         }
     }
 
-    suspend fun dashboard(filters: Filters, previous: Filters?, prefs: Preferences, today: LocalDate, interest: Boolean = false): Dashboard {
+    suspend fun dashboard(filters: Filters, previous: Filters?, prefs: Preferences, today: LocalDate, interest: Boolean = false, journey: Boolean = false, compare: Boolean = false): Dashboard {
         val zone = prefs.timeZone
         val gap = prefs.gapMinutes * 60_000
-        return Dashboard(store.summary(filters, zone, gap, today, interest), previous?.let { store.summary(it, zone, gap, today) })
+        val revision = state.value.revision
+        val current = store.summary(filters, zone, gap, today, interest, journey, revision)
+        val prior = previous?.let { store.summary(it, zone, gap, today, revision = revision) }
+        val comparison = if (compare && prior != null) withContext(kotlinx.coroutines.Dispatchers.Default) {
+            compareArtists(current.ranks(Dimension.Artist), prior.ranks(Dimension.Artist))
+        } else null
+        return Dashboard(current, prior, comparison)
     }
 
     suspend fun history(filters: Filters, oldFirst: Boolean, page: Int): HistoryPage =

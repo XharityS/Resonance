@@ -24,3 +24,5 @@ All calculations use the current filters unless otherwise specified. Dates are l
 | Compare artist change | Listening time in period A minus listening time in period B, including artists present in only one selection. |
 
 Spotify exports typically lack full track durations. EchoStats displays reported playback time and end reasons, which describe individual events.
+
+Listening journey and Compare add artist-share turnover, effective artist counts and monthly return evidence. Definitions and coverage limits are in [Analytics Engine 2.0](ANALYTICS_ENGINE_V2.md).

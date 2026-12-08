@@ -1,0 +1,52 @@
+# Analytics Engine 2.0 · experimental branch
+
+## What the export can support
+
+Extended history provides playback ends, reported time and sometimes service identifiers, reasons, platform and boolean flags. Standard history can supply only an end time, names and milliseconds. Names can change or collide under fallback identity. A missing artist contributes to the event denominator shown for coverage, but has no share in the artist distribution. Zero-time plays contribute to the count distribution only. A partial archive describes observed behavior during its coverage. Timestamps alone cannot establish attention, continuous listening, song completion, genre, mood or lifetime discovery.
+
+## Audit of the reference engine
+
+| Existing measure | Interpretation and main sensitivity |
+| --- | --- |
+| Listening time and qualified streams | Additive reported milliseconds and a count at the explicit 30-second cutoff. Parallel devices can add overlapping time. Short tracks are disadvantaged by the cutoff. |
+| Repeat intensity and runs | Distinct tracks relative to identified plays depends on selection length. Runs depend on playback-end order and missing identity. |
+| Artist and track entropy | Normalized Shannon entropy describes evenness relative to the observed catalog. Two equally frequent artists and twenty equally frequent artists both score one. |
+| Loyalty, phases and obsessions | Active days increase with opportunity. A threshold of 35% in 14 days misses a coordinated shift among several artists. A 7-day peak near a filter boundary sees only part of its window. Retain the named legacy metrics for continuity. |
+| Sessions, streaks and peak hours | Session spans depend on the assumed inactivity gap and late-arriving overlapping intervals. Streaks count local calendar days. Peaks assign all time to the local end hour. All three are sensitive to missing coverage. |
+| Discovery and comparisons | First recorded listens depend on imported coverage. Absolute differences across unequal periods conflate volume and composition. Per-day time adjusts for period length but does not characterize a redistribution between artists. |
+
+## Monthly artist distributions
+
+Listening journey consumes the existing ordered, filtered stream in the selected time zone. Each displayed month reports its active days and the number of identified plays out of matching events. At a selection edge, only matching observations enter the month. When the history skips months the timeline skips those months too.
+
+* **Effective artist count.** For artist weights w and proportions p = w / sum(w), compute exp(−Σ p ln p), once using event counts and once using milliseconds. The unit is equally represented artists. A positive distribution gives a value from one to the number of positive categories. A zero denominator yields insufficient data. A listener who briefly samples many artists can have a much higher effective count by plays than by time. Rare artists can be missed in a small sample. These are descriptive estimates over observed plays.
+* **Artist mix turnover.** For shares p and q, total variation is 1 − Σ min(pᵢ,qᵢ). Zero means identical shares and one means disjoint sets. Equal increases in volume leave the value unchanged. The largest positive and negative differences pᵢ − qᵢ identify contributors in percentage points. Ties use encounter order. Journey compares adjacent calendar months. Compare uses the two chosen ranges, shows both sample sizes and retains absolute time differences. Missing either identified sample yields an undefined distance.
+* **Repeated evidence of a change.** A month with at least eight identified active days gets two distributions, alternating identified active days in chronological order. Each half has at least four days. For adjacent supported months the UI flags a change only when every cross-month distance exceeds both within-month distances, allowing a numerical tolerance of 1e-10. An isolated new artist on a single day cannot pass this check against an otherwise identical mix. A complete shift between two ensembles can pass without an individual artist dominating. Eight days is a support guard, not a calibrated significance threshold. Periodic sampling, one prolific day in each half, dependent sessions, sparse catalogs and partial coverage can distort the comparison. The flag identifies a candidate boundary at calendar-month resolution. It does not estimate an exact transition date or a probability.
+* **Returning share.** Among identified plays, count those whose artist appeared in an earlier observed month of this selection. Replays within the first selected month do not qualify. Filters and archive truncation change the available baseline.
+
+Calendar months provide recognizable boundaries and bounded working storage. Total variation has a direct share interpretation and decomposes by artist. Jensen–Shannon divergence is also symmetric but lacks that simple percentage-point explanation. An event-level significance test would treat related plays as independent. A latent-state model with fitted boundaries needs calibration on independent histories before its labels could be interpreted reliably. Both the numeric distance and its underlying counts stay visible when the support guard precludes a change flag.
+
+## Execution
+
+Journey updates sparse counts, times and half-month histograms in expected constant time per event. Closing a month compares its artists with the previous month in linear time in their combined cardinality. Additional working storage is O(U + M), for U identified artists seen across the selection and M monthly outputs, including the current and previous sparse distributions. The base engine still has its own entity, day and session aggregates. Journey keeps no event list. The legacy entity-day interest windows and the monthly model are independently optional. Overview requests neither. Compare's artist maps and change ranking are built on a background dispatcher.
+
+The SQLite worker serializes summary reads and writes. The two-entry FIFO summary cache keys on filters, zone, session threshold, date, revision and requested analyses. Successful import and clear discard cached snapshots. Recalculation changes the revision. Cancellation is checked during cursor traversal and before publishing a completed cache entry.
+
+## Verification and limits
+
+Tests cover identical proportions under rescaling, equal categories, changed ensembles, a return, an isolated spike, one artist, missing metadata, zero time, short samples, empty history and a gap in calendar coverage. Integration tests compare core metrics with the monthly model enabled and disabled and exercise cache invalidation. Existing regression tests cover DST bounds, repeat runs, nullable flags, persisted imports and session thresholds.
+
+Further work includes session reconstruction across overlapping intervals, sequence analysis and rhythm by start/end interval. Identifying longer eras across several month boundaries and evaluating detection sensitivity with noisy or gradual shifts require additional validation.
+
+### Streaming benchmark
+
+One Linux x86-64 cloud worker, JDK 21, the same deterministic synthetic generator on each revision. Each event advances by two minutes and contributes one minute of reported listening. There are 480 tracks and 40 artists. The measurements cover event construction, ingestion and finalization in memory. SQL, imports and UI rendering are outside this timed section. The reference is e231a09 with the benchmark harness added locally. Both runs enabled the existing interest windows. The experimental run also enabled Journey, deliberately measuring the incremental cost on the same work. In the app these modes are requested on separate screens.
+
+| Events | Reference ms | With Journey ms | Reference worker peak KiB | With Journey worker peak KiB |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 108 | 159 | 92,212 | 84,488 |
+| 100,000 | 307 | 467 | 141,508 | 137,828 |
+| 500,000 | 512 | 836 | 242,816 | 262,368 |
+| 1,000,000 | 773 | 1,032 | 360,296 | 349,768 |
+
+Memory is Linux VmHWM for the **entire test JVM** after each successive size. It includes earlier cases, runtime and garbage collector activity. These single-run observations support a capacity check. They cannot isolate the model's memory allocation or establish mobile latency. Run the checked-in harness with `ECHOSTATS_ENGINE_BENCH=1 ./gradlew :composeApp:desktopTest --rerun --tests echostats.EngineBenchmarkTest`.

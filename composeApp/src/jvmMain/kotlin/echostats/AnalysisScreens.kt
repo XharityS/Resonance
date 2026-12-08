@@ -1,7 +1,5 @@
 package echostats
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -48,8 +46,9 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
         route.screen == Screen.Overview || route.entity != null
     }
     val interest = route.screen == Screen.Patterns
-    when (val loaded = loadData(query, previous, prefs.zone, prefs.gapMinutes, now, state.revision, interest) {
-        controller.dashboard(query, previous, prefs, now, interest)
+    val journey = route.screen == Screen.Wrapped && route.entity == null
+    when (val loaded = loadData(query, previous, prefs.zone, prefs.gapMinutes, now, state.revision, interest, journey) {
+        controller.dashboard(query, previous, prefs, now, interest, journey)
     }) {
         Load.Loading -> Loading()
         is Load.Failed -> Failure(loaded.message)
@@ -69,7 +68,7 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
                         Screen.Artists -> Catalog(Dimension.Artist, summary, prefs, controller)
                         Screen.Tracks -> Catalog(Dimension.Track, summary, prefs, controller)
                         Screen.Albums -> Catalog(Dimension.Album, summary, prefs, controller)
-                        Screen.Wrapped -> WrappedScreen(summary, prefs)
+                        Screen.Wrapped -> JourneyScreen(summary.journey)
                         else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
                             contentPadding = PaddingValues(bottom = 26.dp)) {
                             item {
@@ -479,7 +478,7 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
     val qa = state.query(a, null)
     val qb = state.query(b, null)
     val data = loadData(qa, qb, state.preferences.zone, state.preferences.gapMinutes, state.revision) {
-        controller.dashboard(qa, qb, state.preferences, state.today)
+        controller.dashboard(qa, qb, state.preferences, state.today, compare = true)
     }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -518,18 +517,12 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
                         CompareRow("Skip rate", percent(x.skipRate), percent(y.skipRate))
                         CompareRow("Artist diversity", percent(x.artistDiversity), percent(y.artistDiversity))
                         CompareRow("Average session span", x.averageSession?.let(::duration) ?: "—", y.averageSession?.let(::duration) ?: "—")
-                        val old = y.ranks(Dimension.Artist).associateBy { it.key }
-                        val current = x.ranks(Dimension.Artist).associateBy { it.key }
-                        val changes = (current.keys + old.keys).map { key ->
-                            val left = current[key]
-                            val right = old[key]
-                            (left ?: right!!).name to ((left?.ms ?: 0L) - (right?.ms ?: 0L))
-                        }
+                        val comparison = requireNotNull(data.value.comparison)
                         Rule()
                         SectionTitle("Artist changes from B to A", Res.drawable.lucide_arrow_left_right)
-                        Txt("${current.keys.intersect(old.keys).size} shared artists", 13, muted = true)
-                        (changes.filter { it.second > 0 }.sortedByDescending { it.second }.take(4) +
-                            changes.filter { it.second < 0 }.sortedBy { it.second }.take(4)).forEach { (name, change) ->
+                        Fact("Artist play share redistributed", percent(comparison.turnover))
+                        Txt("${comparison.shared} shared artists · ${number(comparison.playsA)} identified plays in A · ${number(comparison.playsB)} in B", 13, muted = true)
+                        comparison.changes.forEach { (name, change) ->
                             Txt("$name · ${if (change > 0) "+" else "−"}${duration(kotlin.math.abs(change))}")
                         }
                     }
@@ -562,73 +555,36 @@ private fun CompareRow(label: String, left: String, right: String) {
     }
 }
 
-private data class Slide(val title: String, val value: String, val detail: List<String> = emptyList())
-
 @Composable
-private fun WrappedScreen(s: Summary, prefs: Preferences) {
-    val slides = remember(s, prefs) {
-        val artists = s.ranks(Dimension.Artist)
-        val tracks = s.ranks(Dimension.Track)
-        val peak = rollup(s.timeline, Granularity.Month).maxByOrNull { it.ms }
-        listOf(
-            Slide("Total listening time", duration(s.ms)),
-            Slide("Unique tracks", number(tracks.size.toLong())),
-            Slide("Top artist", artists.firstOrNull()?.name ?: "—"),
-            Slide("Your five top artists", artists.firstOrNull()?.name ?: "—", artists.drop(1).take(4).map { it.name }),
-            Slide("Top track", tracks.firstOrNull()?.name ?: "—"),
-            Slide("Your five top tracks", tracks.firstOrNull()?.name ?: "—", tracks.drop(1).take(4).map { it.name }),
-            Slide("Most active month", peak?.label ?: "—", listOfNotNull(peak?.ms?.let(::duration))),
-            Slide("Longest listening session", s.longestSession?.span?.let(::duration) ?: "—"),
-            Slide("Longest listening streak", "${s.streak} days"),
-            Slide("New-to-you artists", number(s.discoveries.count { it.dimension == Dimension.Artist }.toLong())),
-            Slide("Listening diversity", percent(s.artistDiversity), listOf("Repeat intensity · ${percent(s.repeatRate)}")),
-            Slide("Your listening summary", "${number(s.count)} plays", listOf("${duration(s.ms)} listened", "${artists.size} artists"))
-        )
-    }
-    var index by remember(slides) { mutableStateOf(0) }
-    Column(Modifier.fillMaxSize().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val slideContent: @Composable (Int) -> Unit = { i ->
-            val slide = slides[i]
-            val colors = Echo.current
-            val listSlide = i == 3 || i == 5
-            val darkStage = !listSlide && i % 3 != 1
-            val foreground = if (darkStage) colors.onStage else colors.text
-            val highlight = if (darkStage) colors.signal else colors.accent
-            BoxWithConstraints(Modifier.fillMaxSize().clip(EchoShape.hero)
-                .background(if (darkStage) colors.stage else colors.accentSurface).padding(22.dp)) {
-                val display = if (maxWidth > 680.dp) 72 else 44
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    verticalArrangement = if (listSlide) Arrangement.Top else Arrangement.Center) {
-                    Txt(slide.title, 19, color = foreground)
-                    Spacer(Modifier.height(12.dp))
-                    Txt(slide.value, display, weight = FontWeight.Medium, numeric = true, color = highlight)
-                    slide.detail.forEachIndexed { index, line ->
-                        Spacer(Modifier.height(10.dp))
-                        if (listSlide) {
-                            Rule(highlight.copy(alpha = .32f))
-                            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Txt((index + 2).toString().padStart(2, '0'), 16, color = highlight, numeric = true)
-                                Txt(line, 22, color = foreground)
-                            }
-                        } else Txt(line, 18, color = foreground)
-                    }
-                    if (i == 0) {
-                        Spacer(Modifier.height(16.dp))
-                        val trend = remember(s) { rollup(s.timeline, Granularity.Month) }
-                        Card(Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
-                            SectionTitle("Monthly listening", Res.drawable.lucide_audio_waveform)
-                            SeriesChart(trend, false, valueLabel = ::duration)
-                        }
-                    }
-                }
+private fun JourneyScreen(months: List<ListeningMonth>) {
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Card(Modifier.fillMaxWidth(), hero = true) {
+                SectionTitle("Your artist mix over time", Res.drawable.lucide_audio_waveform)
+                Txt("Effective artists is the number of equally represented artists giving the same diversity. Compare play counts and time spent, month by month.")
+                Txt("Months follow the current filters and time zone. Sparse or partial months can show large swings.", 13, muted = true)
             }
         }
-        if (prefs.animate) Crossfade(index, Modifier.weight(1f), animationSpec = tween(280), label = "Wrapped slides", content = slideContent)
-        else Box(Modifier.weight(1f)) { slideContent(index) }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = index > 0) { index-- }
-            Txt("${index + 1} / ${slides.size}", muted = true)
-            EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, primary = true, enabled = index < slides.lastIndex) { index++ }
+        itemsIndexed(months.asReversed(), key = { _, m -> m.firstDay.toString() }) { _, month ->
+            Card(Modifier.fillMaxWidth()) {
+                Txt(month.firstDay.toString().substringBeforeLast("-"), 21, weight = FontWeight.SemiBold)
+                Txt("${month.activeDays} active days · ${number(month.identified)} of ${number(month.events)} events with an artist", 13, muted = true)
+                Fact("Effective artists by plays", month.byPlays?.let { "%.1f".format(it) } ?: "Insufficient data")
+                Fact("Effective artists by time", month.byTime?.let { "%.1f".format(it) } ?: "Insufficient data")
+                Fact("Plays of artists heard in earlier selected months", percent(ratio(month.returningPlays, month.identified)))
+                Rule()
+                val shift = month.turnover
+                if (shift == null) Txt("Artist mix comparison needs identified plays in both adjacent months.", muted = true)
+                else {
+                    Fact("Artist play share redistributed since last month", percent(shift))
+                    Meter(shift.toFloat())
+                    listOfNotNull(month.largestGain, month.largestLoss).forEach {
+                        Fact(it.name, "%+.1f pp".format(it.shareChange * 100))
+                    }
+                    if (month.replicatedShift) Txt("Artist mix changed across both alternating-day samples. Each cross-month difference exceeded variation within either month.", 13, muted = true)
+                }
+            }
         }
     }
 }

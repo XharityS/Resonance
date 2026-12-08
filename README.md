@@ -15,7 +15,7 @@ The gallery was captured in the running app with a fictional listening history c
 | Listening patterns | Playback history |
 | --- | --- |
 | [![Listening patterns and artist loyalty](docs/images/listening-patterns.png)](docs/images/listening-patterns.png) | [![Playback history with selectable columns](docs/images/playback-history.png)](docs/images/playback-history.png) |
-| **Period comparison** | **Wrapped** |
+| **Period comparison** | **Wrapped (0.3 beta archive)** |
 | [![Listening time and playback metrics for two periods](docs/images/period-comparison.png)](docs/images/period-comparison.png) | [![Wrapped listening-time slide with a monthly chart](docs/images/wrapped.png)](docs/images/wrapped.png) |
 
 [View Overview at a compact window size](docs/images/overview-compact.png)
@@ -79,7 +79,7 @@ Standard Streaming History JSON with `endTime`, `trackName`, `artistName` and `m
 - Searchable catalogs, metadata detail pages and a paged playback history with configurable columns.
 - Activity, listening patterns, discovery, reconstructed sessions, and platform breakdowns.
 - Inclusive local calendar filters and independent comparison ranges.
-- A twelve-card Wrapped report for the selected period.
+- Listening journey with monthly effective artist counts, returning plays and changes in artist mix.
 - System, light and dark themes with three accents and an optional compact layout.
 
 `Ctrl+O` opens import on Linux and Windows. `Alt+Left` returns to the previous screen.
@@ -94,7 +94,7 @@ The database file is `EchoStats/history.db` under `$XDG_DATA_HOME` (default `~/.
 
 The Gradle Kotlin Multiplatform project keeps domain types, calendar logic, analytics, EchoUI and SQLDelight queries in `commonMain`. The JVM shared source set contains Spotify ZIP/JSON ingestion, storage queries, the application controller and screens. Desktop and Android provide their own SQLite drivers, file pickers, dialogs and launchers. Tests use synthetic Spotify exports.
 
-Some Spotify exports lack IDs and metadata. The application uses deterministic fallback identities and reports data as first recorded in the imported history. English is the default interface language. Russian translations cover the main shell and onboarding. Database restore UI, Wrapped PNG export and additional chart types are pending.
+Some Spotify exports lack IDs and metadata. The application uses deterministic fallback identities and reports data as first recorded in the imported history. English is the default interface language. Russian translations cover the main shell and onboarding. Database restore UI, Report export and additional chart types are pending.
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design system](docs/DESIGN_SYSTEM.md)

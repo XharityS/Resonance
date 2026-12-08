@@ -23,10 +23,13 @@ internal fun turnover(a: Map<String, Long>, b: Map<String, Long>): Double? {
     return (1.0 - overlap).coerceIn(0.0, 1.0)
 }
 
+data class ArtistShift(val name: String, val shareChange: Double)
+
 data class ListeningMonth(
     val firstDay: LocalDate, val lastDay: LocalDate, val activeDays: Int, val events: Long,
     val identified: Long, val byPlays: Double?, val byTime: Double?,
-    val turnover: Double?, val returningPlays: Long, val replicatedShift: Boolean
+    val turnover: Double?, val returningPlays: Long, val replicatedShift: Boolean,
+    val largestGain: ArtistShift?, val largestLoss: ArtistShift?
 )
 
 internal class JourneyAccumulator {
@@ -37,6 +40,7 @@ internal class JourneyAccumulator {
     private var halves = List(2) { mutableMapOf<String, Long>() }
     private var supportedDays = 0
     private var lastKnownDay: LocalDate? = null
+    private val names = mutableMapOf<String, String>()
     private var counts = mutableMapOf<String, Long>()
     private val time = mutableMapOf<String, Long>()
     private var first: LocalDate? = null
@@ -55,6 +59,7 @@ internal class JourneyAccumulator {
         last = day
         events++
         val artist = event.artistId ?: return
+        if (artist !in names) names[artist] = event.artist ?: "Unknown"
         if (lastKnownDay != day) {
             supportedDays++
             lastKnownDay = day
@@ -75,9 +80,20 @@ internal class JourneyAccumulator {
             val variation = maxOf(turnover(halves[0], halves[1])!!, turnover(previousHalves[0], previousHalves[1])!!)
             previousHalves.all { old -> halves.all { new -> turnover(old, new)!! > variation + 1e-10 } }
         } else false
-        months += ListeningMonth(start, requireNotNull(last), days, events, counts.values.sum(),
+        val identified = counts.values.sum()
+        val priorCount = previous.values.sum()
+        var gain: ArtistShift? = null
+        var loss: ArtistShift? = null
+        if (adjacent && priorCount > 0 && identified > 0) {
+            for (key in previous.keys + counts.keys) {
+                val change = (counts[key] ?: 0L).toDouble() / identified - (previous[key] ?: 0L).toDouble() / priorCount
+                if (change > (gain?.shareChange ?: 0.0)) gain = ArtistShift(names.getValue(key), change)
+                if (change < (loss?.shareChange ?: 0.0)) loss = ArtistShift(names.getValue(key), change)
+            }
+        }
+        months += ListeningMonth(start, requireNotNull(last), days, events, identified,
             effectiveSize(counts.values), effectiveSize(time.values),
-            if (adjacent) turnover(previous, counts) else null, returning, replicated)
+            if (adjacent) turnover(previous, counts) else null, returning, replicated, gain, loss)
         seen.addAll(counts.keys)
         previousHalves = if (supported) halves else emptyList()
         halves = List(2) { mutableMapOf() }
