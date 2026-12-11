@@ -81,6 +81,12 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
         query.executeAsList().map(Listening_event::event)
     }
 
+    suspend fun spotifyDestination(trackId: String): SpotifyDestination? = withContext(worker) {
+        SpotifyDestination.parse(trackId)?.takeIf {
+            history.hasSpotifySource(trackId, it.type.name).executeAsOne()
+        }
+    }
+
     suspend fun count(filters: Filters) = withContext(worker) {
         history.filteredCount(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
             filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(), filters.skipped.asDb(),

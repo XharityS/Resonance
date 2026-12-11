@@ -116,6 +116,7 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
         EchoDialog(event.title ?: "Playback event", { selection = null }, height = 600) {
             Txt(stamp(event.timestamp, state.preferences), muted = true)
             Txt("${duration(event.playedMs)} · ${event.type.name} · ${event.platform ?: "Unknown platform"}")
+            event.spotifyDestination()?.let { SpotifyButton(it) }
             listOf(
                 Triple(Dimension.Track, event.trackId, event.title),
                 Triple(Dimension.Artist, event.artistId, event.artist),

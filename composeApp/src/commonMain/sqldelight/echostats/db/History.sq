@@ -111,6 +111,9 @@ WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :mini
   AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
 ORDER BY played_at, fingerprint, occurrence;
 
+hasSpotifySource:
+SELECT EXISTS(SELECT 1 FROM listening_event WHERE track_id = :trackId AND uri = :trackId AND kind = :contentKind);
+
 historyPage:
 SELECT * FROM listening_event
 WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs

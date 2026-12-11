@@ -8,6 +8,9 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ## [Unreleased]
 
+### Added
+- Open tracks, podcast episodes, and audiobook chapters from track details, rankings, and playback history in Spotify, with a web fallback.
+
 ## [0.3.0-beta.1] - 2026-12-06
 
 ### Added

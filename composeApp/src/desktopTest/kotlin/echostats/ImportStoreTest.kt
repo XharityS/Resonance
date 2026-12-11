@@ -18,6 +18,43 @@ class ImportStoreTest {
     private val today = LocalDate(2026, 1, 16)
 
     @Test
+    fun spotifyLinksUsePersistedOriginalIdentifiersAndMatchingContentTypes() = runBlocking {
+        temp { root ->
+            val track = "spotify:track:4cOdK2wGLETKBW3PvgPWqT"
+            val episode = "spotify:episode:4cOdK2wGLETKBW3PvgPWqT"
+            val chapter = "spotify:chapter:4cOdK2wGLETKBW3PvgPWqT"
+            val wrong = "spotify:episode:4cOdK2wGLETKBW3PvgPWqU"
+            val file = root.resolve("spotify.json").apply {
+                writeText("""
+                    [
+                      {"ts":"2026-01-14T01:00:00Z","ms_played":30000,"spotify_track_uri":"$track"},
+                      {"ts":"2026-01-14T02:00:00Z","ms_played":30000,"spotify_episode_uri":"$episode"},
+                      {"ts":"2026-01-14T03:00:00Z","ms_played":30000,"audiobook_chapter_uri":"$chapter"},
+                      {"ts":"2026-01-14T04:00:00Z","ms_played":30000,"spotify_track_uri":"$wrong"},
+                      {"endTime":"2026-01-14 05:00","msPlayed":30000,"trackName":"No URI"}
+                    ]
+                """.trimIndent())
+            }
+            val database = root.resolve("history.db")
+            openDesktopStore(database).use { store ->
+                assertEquals(5L, store.import(desktopImport(listOf(file))).added)
+            }
+            openDesktopStore(database).use { store ->
+                val rows = store.page(Filters(), true, 0)
+                for ((event, uri) in rows.zip(listOf(track, episode, chapter))) {
+                    assertEquals(uri, event.spotifyDestination()?.nativeUri)
+                    assertEquals(uri, store.spotifyDestination(requireNotNull(event.trackId))?.nativeUri)
+                }
+                for (event in rows.drop(3)) {
+                    assertNull(event.spotifyDestination())
+                    assertNull(store.spotifyDestination(requireNotNull(event.trackId)))
+                }
+                assertNull(store.spotifyDestination("spotify:track:4cOdK2wGLETKBW3PvgPWqU"))
+            }
+        }
+    }
+
+    @Test
     fun streamSelectionCanBeReopenedForPreviewAndImport() = runBlocking {
         temp { root ->
             val bytes = fixture("extended.json").encodeToByteArray()

@@ -73,6 +73,8 @@ The tests cover activity recreation, ZIP and JSON ingestion, deduplication, pers
 
 Standard Streaming History JSON with `endTime`, `trackName`, `artistName` and `msPlayed` is also supported. History export in Settings or History produces normalized JSON for external analysis. SQLite backup in Settings preserves the application database, including preferences.
 
+Use **Open in Spotify** in track details or a History event. Track rankings and the track catalog offer an external-link button. The action appears for saved tracks, episodes and audiobook chapters with a valid Spotify URI. EchoStats tries the installed app first and falls back to open.spotify.com. Existing imports work as soon as the action is available.
+
 ## Explore your data
 
 - Overview with listening time, event counts, artist, track and album rankings, and weekday/hour activity.

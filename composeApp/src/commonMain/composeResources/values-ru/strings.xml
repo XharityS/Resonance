@@ -33,4 +33,6 @@
     <string name="navigation">Разделы</string>
     <string name="expand_sidebar">Развернуть боковую панель</string>
     <string name="collapse_sidebar">Свернуть боковую панель</string>
+    <string name="open_in_spotify">Открыть в Spotify</string>
+    <string name="spotify_launch_failed">Не удалось открыть Spotify на этом устройстве.</string>
 </resources>
