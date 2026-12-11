@@ -232,6 +232,8 @@ internal class AppController(private val store: Store, private val scope: Corout
         return Dashboard(current, prior, comparison)
     }
 
+    suspend fun spotifyDestination(trackId: String) = store.spotifyDestination(trackId)
+
     suspend fun history(filters: Filters, oldFirst: Boolean, page: Int): HistoryPage =
         HistoryPage(store.page(filters, oldFirst, page * 80L), store.count(filters))
 

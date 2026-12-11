@@ -33,4 +33,6 @@
     <string name="navigation">Navigate</string>
     <string name="expand_sidebar">Expand sidebar</string>
     <string name="collapse_sidebar">Collapse sidebar</string>
+    <string name="open_in_spotify">Open in Spotify</string>
+    <string name="spotify_launch_failed">Could not open Spotify on this device.</string>
 </resources>

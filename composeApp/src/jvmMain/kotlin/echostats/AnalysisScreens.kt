@@ -120,7 +120,17 @@ internal fun TopRanks(title: String, data: Summary, dimension: Dimension, contro
 @Composable
 private fun RankRow(rank: Rank, dimension: Dimension, controller: AppController, meta: String? = null,
     position: Int? = null, maximum: Long? = null, measure: Long = rank.ms) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        RankDetails(rank, dimension, controller, Modifier.weight(1f), meta, position, maximum, measure)
+        if (dimension == Dimension.Track) StoredSpotifyButton(rank.key, rank, controller, iconOnly = true)
+    }
+}
+
+@Composable
+private fun RankDetails(rank: Rank, dimension: Dimension, controller: AppController, modifier: Modifier,
+    meta: String?, position: Int?, maximum: Long?, measure: Long) {
+    Row(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable {
         controller.details(Entity(dimension, rank.key, rank.name))
     }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (position != null) Txt(position.toString().padStart(2, '0'), 15, Modifier.widthIn(min = 26.dp),
@@ -227,6 +237,9 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
                     s.ranks(entity.dimension).firstOrNull()?.let { rank ->
                         Txt("First in selection · ${stamp(rank.first, prefs)}", 12, muted = true)
                         Txt("Most recent · ${stamp(rank.last, prefs)}", 12, muted = true)
+                    }
+                    if (entity.dimension == Dimension.Track) {
+                        StoredSpotifyButton(entity.key, state.revision, controller)
                     }
                     EchoButton("Apply to global filters") {
                         controller.filters(state.filters.withEntity(entity.dimension, entity.key))
