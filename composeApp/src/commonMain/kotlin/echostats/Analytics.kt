@@ -51,14 +51,14 @@ data class Rank(
 
 data class Session(
     val start: Long, val end: Long, val ms: Long, val count: Long, val artists: Int,
-    val tracks: Int, val mainArtist: String?, val devices: List<String>
+    val tracks: Int, val mainArtist: String?, val devices: List<String>, val coveredMs: Long = 0
 ) {
     val span get() = end - start
 }
 
 data class Interest(
     val key: String, val name: String, val first: LocalDate, val last: LocalDate,
-    val events: Long, val share: Double, val score: Double
+    val events: Long, val share: Double, val excessMs: Double, val baseline: Double, val activeDays: Int, val previousEnd: LocalDate?, val returnStart: LocalDate?
 )
 
 data class Summary(
@@ -89,7 +89,7 @@ data class Summary(
     val phases: List<Interest>,
     val obsessions: List<Interest>,
     val journey: List<ListeningMonth> = emptyList(),
-    val sequence: ArtistSequence? = null
+    val sequence: ArtistSequence? = null, val periods: List<ListeningPeriod> = emptyList()
 ) {
     fun ranks(dimension: Dimension) = rankings[dimension].orEmpty()
 }
@@ -168,8 +168,20 @@ private class SessionCounter(event: ListeningEvent) {
     val tracks = hashSetOf<String>()
     val devices = linkedSetOf<String>()
 
+    private data class Interval(val start: Long, val end: Long)
+    private val intervals = ArrayDeque<Interval>()
+    private var covered = 0L
+
     fun add(event: ListeningEvent) {
-        start = minOf(start, event.timestamp - event.playedMs)
+        var left = event.timestamp - event.playedMs
+        while (intervals.isNotEmpty() && intervals.last().end >= left) {
+            val previous = intervals.removeLast()
+            covered -= previous.end - previous.start
+            left = minOf(left, previous.start)
+        }
+        intervals.addLast(Interval(left, event.timestamp))
+        covered += event.timestamp - left
+        start = minOf(start, left)
         end = event.timestamp
         count++
         ms += event.playedMs
@@ -179,7 +191,7 @@ private class SessionCounter(event: ListeningEvent) {
     }
 
     fun result() = Session(start, end, ms, count, artists.size, tracks.size,
-        artists.maxByOrNull { it.value }?.key, devices.toList())
+        artists.maxByOrNull { it.value }?.key, devices.toList(), covered)
 }
 
 /** Feed selected intervals in end-time order before aggregating the same selection. */
@@ -206,9 +218,11 @@ internal class Analytics(
     private val boundaries: SessionBoundaries,
     private val asOf: LocalDate,
     private val includeInterest: Boolean = false,
-    includeJourney: Boolean = false
+    includeJourney: Boolean = false,
+    private val checkActive: () -> Unit = {}
 ) {
     private val transitions = if (includeInterest) ArtistTransitions() else null
+    private val periods = if (includeJourney) PeriodDetector() else null
     private val journey = if (includeJourney) JourneyAccumulator() else null
     private val totals = Counter()
     private val ranks = Dimension.entries.associateWith { linkedMapOf<String, RankCounter>() }
@@ -232,6 +246,7 @@ internal class Analytics(
         val local = Instant.fromEpochMilliseconds(event.timestamp).toLocalDateTime(zone)
         val day = local.date
         val weekday = day.dayOfWeek.ordinal
+        periods?.add(day, event)
         journey?.add(day, event)
         totals.add(event)
         if (event.playedMs >= 30_000) qualified++
@@ -283,39 +298,49 @@ internal class Analytics(
     }
 
     private fun interest(dimension: Dimension, ordered: List<LocalDate>): List<Interest> {
-        val window = if (dimension == Dimension.Artist) 14 else 7
-        val totals = DailyTotals(ordered.map { day -> days.getValue(day).let { DayTally(day, it.count, it.ms) } })
+        if (totals.ms == 0L) return emptyList()
+        val supportedDays = days.values.count { it.ms > 0L }
+        val index = ordered.withIndex().associate { it.value to it.index }
         return ranks.getValue(dimension).mapNotNull { (key, rank) ->
-            val series = rank.daily
-            var startIndex = 0
-            var time = 0L
-            var count = 0L
+            checkActive()
+            val baseline = rank.counter.ms.toDouble() / totals.ms
             var best: Interest? = null
-            for ((index, day) in series.withIndex()) {
-                time += day.ms
-                count += day.count
-                val start = day.day.minus(window - 1, DAY)
-                while (series[startIndex].day < start) {
-                    count -= series[startIndex].count
-                    time -= series[startIndex++].ms
-                }
-                val allTime = totals.between(start, day.day)
-                val share = ratio(time, allTime) ?: continue
-                val score = if (dimension == Dimension.Artist) {
-                    if (count < 5 || share < 0.35 || index - startIndex < 1) continue
-                    share * ln(1.0 + count)
-                } else {
-                    if (count < 3) continue
-                    val concentration = count.toDouble() / rank.counter.count
-                    val span = 1 + series[startIndex].day.daysUntil(day.day)
-                    ln(count.toDouble()) * share * concentration / kotlin.math.sqrt(span.toDouble())
-                }
-                if (score > (best?.score ?: 0.0)) {
-                    best = Interest(key, rank.name, series[startIndex].day, day.day, count, share, score)
-                }
+            var previousEnd: LocalDate? = null
+            var latestReturn: Pair<LocalDate, LocalDate>? = null
+            val series = rank.daily
+            var i = 0
+            fun elevated(day: DayTally): Boolean {
+                if (i % 256 == 0) checkActive()
+                val total = days.getValue(day.day).ms
+                return total > 0 && day.ms.toDouble() / total > baseline + 1e-10
             }
-            best
-        }.sortedByDescending { it.score }.take(12)
+            while (i < series.size) {
+                val start = i
+                var time = 0L
+                var available = 0L
+                var events = 0L
+                while (i < series.size && elevated(series[i])) {
+                    val day = series[i]
+                    if (i > start && (index.getValue(day.day) != index.getValue(series[i - 1].day) + 1 ||
+                            series[i - 1].day.daysUntil(day.day) > 30)) break
+                    time += day.ms
+                    events += day.count
+                    available += days.getValue(day.day).ms
+                    i++
+                }
+                val length = i - start
+                if (length >= 2 && supportedDays - length >= 2) {
+                    val excess = time - available * baseline
+                    val candidate = Interest(key, rank.name, series[start].day, series[i - 1].day,
+                        events, time.toDouble() / available, excess, baseline, length, null, null)
+                    if (best == null || excess > best.excessMs) best = candidate
+                    previousEnd?.let { latestReturn = it to candidate.first }
+                    previousEnd = candidate.last
+                }
+                if (i == start) i++
+            }
+            best?.copy(previousEnd = latestReturn?.first, returnStart = latestReturn?.second)
+        }.sortedByDescending { it.excessMs }.take(12)
     }
 
     fun finish(discoveries: List<Discovery> = emptyList()): Summary {
@@ -349,22 +374,9 @@ internal class Analytics(
             endReasons.map { (reason, count) -> count.point(reason) },
             if (includeInterest) interest(Dimension.Artist, ordered) else emptyList(),
             if (includeInterest) interest(Dimension.Track, ordered) else emptyList(),
-            journey?.finish().orEmpty(), transitions?.finish()
+            journey?.finish().orEmpty(), transitions?.finish(), periods?.finish().orEmpty()
         )
     }
 }
 
 private data class DayTally(val day: LocalDate, var count: Long = 0, var ms: Long = 0)
-
-private class DailyTotals(private val daily: List<DayTally>) {
-    private val sums = LongArray(daily.size + 1).apply {
-        daily.forEachIndexed { index, tally -> this[index + 1] = this[index] + tally.ms }
-    }
-
-    fun between(start: LocalDate, end: LocalDate): Long = sums[index(end.plus(1, DAY))] - sums[index(start)]
-
-    private fun index(day: LocalDate): Int {
-        val index = daily.binarySearchBy(day, selector = DayTally::day)
-        return if (index >= 0) index else -index - 1
-    }
-}

@@ -127,7 +127,7 @@ internal class JourneyAccumulator {
 }
 
 internal data class ArtistComparison(val turnover: Double?, val playsA: Long, val playsB: Long,
-    val shared: Int, val changes: List<Pair<String, Long>>)
+    val shared: Int, val changes: List<Pair<String, Long>>, val shareMovers: List<ArtistShift>)
 
 internal fun compareArtists(a: List<Rank>, b: List<Rank>): ArtistComparison {
     val current = a.associateBy { it.key }
@@ -137,8 +137,17 @@ internal fun compareArtists(a: List<Rank>, b: List<Rank>): ArtistComparison {
         val right = prior[key]
         (left ?: requireNotNull(right)).name to ((left?.ms ?: 0L) - (right?.ms ?: 0L))
     }
+    val playsA = a.sumOf { it.count }
+    val playsB = b.sumOf { it.count }
+    val movers = if (playsA == 0L || playsB == 0L) emptyList() else (current.keys + prior.keys).map { key ->
+        val left = current[key]
+        val right = prior[key]
+        ArtistShift((left ?: requireNotNull(right)).name,
+            (left?.count ?: 0L).toDouble() / playsA - (right?.count ?: 0L).toDouble() / playsB)
+    }.filter { kotlin.math.abs(it.shareChange) > 1e-10 }
+        .sortedByDescending { kotlin.math.abs(it.shareChange) }.take(4)
     return ArtistComparison(turnover(a.associate { it.key to it.count }, b.associate { it.key to it.count }),
-        a.sumOf { it.count }, b.sumOf { it.count }, current.keys.count { it in prior },
+        playsA, playsB, current.keys.count { it in prior },
         changes.filter { it.second > 0 }.sortedByDescending { it.second }.take(4) +
-            changes.filter { it.second < 0 }.sortedBy { it.second }.take(4))
+            changes.filter { it.second < 0 }.sortedBy { it.second }.take(4), movers)
 }

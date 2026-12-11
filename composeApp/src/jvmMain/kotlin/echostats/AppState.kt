@@ -220,17 +220,23 @@ internal class AppController(private val store: Store, private val scope: Corout
         }
     }
 
-    suspend fun dashboard(filters: Filters, previous: Filters?, prefs: Preferences, today: LocalDate, interest: Boolean = false, journey: Boolean = false, compare: Boolean = false): Dashboard {
+    suspend fun dashboard(
+        filters: Filters, previous: Filters?, prefs: Preferences, today: LocalDate, revision: Int,
+        interest: Boolean = false, discovery: DiscoveryScope = DiscoveryScope.None,
+        previousDiscovery: DiscoveryScope = DiscoveryScope.None, journey: Boolean = false, compare: Boolean = false
+    ): Dashboard {
         val zone = prefs.timeZone
         val gap = prefs.gapMinutes * 60_000
-        val revision = state.value.revision
-        val current = store.summary(filters, zone, gap, today, interest, journey, revision)
-        val prior = previous?.let { store.summary(it, zone, gap, today, revision = revision) }
+        val current = store.summary(filters, zone, gap, today, interest = interest, journey = journey,
+            discovery = discovery, revision = revision)
+        val prior = previous?.let { store.summary(it, zone, gap, today, discovery = previousDiscovery, revision = revision) }
         val comparison = if (compare && prior != null) withContext(kotlinx.coroutines.Dispatchers.Default) {
             compareArtists(current.ranks(Dimension.Artist), prior.ranks(Dimension.Artist))
         } else null
         return Dashboard(current, prior, comparison)
     }
+
+    suspend fun recentPlayback(filters: Filters) = store.page(filters, ascending = false, offset = 0, size = 8)
 
     suspend fun spotifyDestination(trackId: String) = store.spotifyDestination(trackId)
 

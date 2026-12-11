@@ -14,8 +14,7 @@ All calculations use the current filters unless otherwise specified. Dates are l
 | Consecutive run | Maximum adjacent equal identified track IDs in playback-end order within the selection. |
 | Diversity | Shannon entropy `−Σ(p × ln(p)) / ln(k)` of artist or track event shares. One entity scores zero. No identified entities yields an undefined value. |
 | Artist loyalty | Number of distinct local days with a recorded play for the artist. It ranks activity frequency and depends on the selected time span. |
-| Artist phases | Best trailing 14-day window per artist, ending on a date with activity, with at least five events over two active days and 35% of time. Ranking score is time share × ln(1 + events). |
-| Track obsessions | Best trailing 7-day window per track with at least three events. Score is ln(events) × listening time share × fraction of that track’s selected events in the window ÷ square root of the span of its active dates in the window. |
+| Artist phases and track obsessions | Consecutive active days above the entity’s selection-wide share of playback time. Display the run with most excess milliseconds and the latest recurrence. |
 | Discovery | An identified artist, track or album whose earliest matching event equals its earliest timestamp in the full imported history. It reflects the available history. |
 | Session | Estimate start as event end minus recorded playback duration. Join selected intervals connected by overlaps or gaps up to and including the inactivity threshold. A long playback can connect multiple shorter ones across devices. |
 | Session duration | End minus estimated earliest start. The displayed playback time is the sum of event durations. Recent session details use playback timestamps within the selected session interval. |

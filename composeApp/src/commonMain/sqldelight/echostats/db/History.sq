@@ -87,10 +87,10 @@ SELECT 0 AS dimension, artist_id AS entity_id, min(artist) AS name, min(played_a
 FROM listening_event WHERE artist_id IS NOT NULL GROUP BY artist_id
 UNION ALL
 SELECT 1, track_id, min(title), min(played_at)
-FROM listening_event WHERE track_id IS NOT NULL GROUP BY track_id
+FROM listening_event WHERE :artistsOnly = 0 AND track_id IS NOT NULL GROUP BY track_id
 UNION ALL
 SELECT 2, album_id, min(album), min(played_at)
-FROM listening_event WHERE album_id IS NOT NULL GROUP BY album_id;
+FROM listening_event WHERE :artistsOnly = 0 AND album_id IS NOT NULL GROUP BY album_id;
 
 countries:
 SELECT DISTINCT country FROM listening_event WHERE country IS NOT NULL ORDER BY country;
@@ -113,6 +113,23 @@ ORDER BY played_at, fingerprint, occurrence;
 
 filteredIntervals:
 SELECT played_at, duration_ms FROM listening_event
+WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs
+  AND (:artistId IS NULL OR artist_id = :artistId)
+  AND (:trackId IS NULL OR track_id = :trackId)
+  AND (:albumId IS NULL OR album_id = :albumId)
+  AND (:deviceName IS NULL OR device = :deviceName)
+  AND (:countryCode IS NULL OR country = :countryCode)
+  AND (:contentKind IS NULL OR kind = :contentKind)
+  AND (:shuffleFlag IS NULL OR shuffle = :shuffleFlag)
+  AND (:skippedFlag IS NULL OR skipped = :skippedFlag)
+  AND (:offlineFlag IS NULL OR offline = :offlineFlag)
+  AND (:incognitoFlag IS NULL OR incognito = :incognitoFlag)
+  AND (:searchText = '' OR instr(lower(coalesce(title, '') || ' ' || coalesce(artist, '') || ' ' || coalesce(album, '')), lower(:searchText)) > 0)
+ORDER BY played_at, fingerprint, occurrence;
+
+analyticsRows:
+SELECT played_at, duration_ms, title, artist, album, track_id, artist_id, album_id, kind,
+       device, start_reason, end_reason, shuffle, skipped, offline FROM listening_event
 WHERE played_at >= :fromTime AND played_at < :untilTime AND duration_ms >= :minimumMs
   AND (:artistId IS NULL OR artist_id = :artistId)
   AND (:trackId IS NULL OR track_id = :trackId)

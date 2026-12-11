@@ -1,5 +1,6 @@
 package echostats
 
+import app.cash.sqldelight.Query
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import echostats.db.EchoDatabase
@@ -18,15 +19,25 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.*
 
+internal enum class DiscoveryScope { None, Artists, All }
+
 internal class Store(private val driver: SqlDriver, private val path: Path? = null) : AutoCloseable {
     private val worker = Dispatchers.IO.limitedParallelism(1)
     private val database = EchoDatabase(driver)
     private val history = database.historyQueries
     private val importer = SpotifyImport()
-    private data class SummaryKey(val filters: Filters, val zone: TimeZone, val gap: Long, val today: LocalDate,
-        val interest: Boolean, val journey: Boolean, val revision: Int)
-    private val summaries = linkedMapOf<SummaryKey, Summary>()
-    private var discoveries: List<Discovery>? = null
+    private data class SummaryKey(val filters: Filters, val zone: TimeZone, val gap: Long,
+        val today: LocalDate, val interest: Boolean, val journey: Boolean, val revision: Int)
+    private data class CachedSummary(val scope: DiscoveryScope, val summary: Summary)
+    private val summaries = linkedMapOf<SummaryKey, CachedSummary>()
+    private val discoveries = mutableMapOf<DiscoveryScope, List<Discovery>>()
+    private var filteredCount: Pair<Filters, Long>? = null
+
+    private fun invalidateHistory() {
+        discoveries.clear()
+        summaries.clear()
+        filteredCount = null
+    }
 
     suspend fun preview(files: ImportSelection, progress: (Long) -> Unit = {}) = withContext(worker) {
         importer.scan(files, coroutineContext, progress)
@@ -57,18 +68,27 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
                 scan.malformedFiles.toLong(), scan.first, scan.last, elapsed, batch)
             ImportResult(scan, added, elapsed)
         }
-        summaries.clear()
-        discoveries = null
+        invalidateHistory()
         result
     }
 
-    suspend fun summary(filters: Filters, zone: TimeZone, gapMs: Long, asOf: LocalDate, interest: Boolean = false, journey: Boolean = false, revision: Int = 0): Summary = withContext(worker) {
+    suspend fun summary(
+        filters: Filters, zone: TimeZone, gapMs: Long, asOf: LocalDate, interest: Boolean = false, journey: Boolean = false,
+        discovery: DiscoveryScope = DiscoveryScope.All, revision: Int = 0
+    ): Summary = withContext(worker) {
         val context = coroutineContext
         val key = SummaryKey(filters, zone, gapMs, asOf, interest, journey, revision)
-        summaries[key]?.let { return@withContext it }
-        val firsts = discoveries ?: history.discoveries { dimension, id, name, first ->
-            Discovery(Dimension.entries[dimension.toInt()], requireNotNull(id), name ?: "Unknown", requireNotNull(first))
-        }.executeAsList().also { discoveries = it }
+        val cached = summaries[key]
+        if (cached != null && cached.scope >= discovery) {
+            summaries.remove(key)
+            summaries[key] = cached
+            return@withContext when {
+                cached.scope == discovery -> cached.summary
+                discovery == DiscoveryScope.None -> cached.summary.copy(discoveries = emptyList())
+                else -> cached.summary.copy(discoveries = cached.summary.discoveries.filter { it.dimension == Dimension.Artist })
+            }
+        }
+        val firsts = if (discovery == DiscoveryScope.None) emptyList() else firstDiscoveries(discovery)
         val boundaries = SessionBoundaries(gapMs)
         val intervals = history.filteredIntervals(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
             filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(), filters.skipped.asDb(),
@@ -82,12 +102,24 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
             }
             QueryResult.Unit
         }.value
-        val analyzer = Analytics(zone, boundaries, asOf, interest, journey)
-        stream(filters, context::ensureActive, analyzer::add)
-        analyzer.finish(firsts).also {
+        val analyzer = Analytics(zone, boundaries, asOf, interest, journey, context::ensureActive)
+        stream(analyticsRows(filters), context::ensureActive, analyzer::add)
+        analyzer.finish(firsts).also { result ->
             context.ensureActive()
+            summaries.remove(key)
             if (summaries.size == 2) summaries.remove(summaries.keys.first())
-            summaries[key] = it
+            summaries[key] = CachedSummary(discovery, result)
+        }
+    }
+
+    private fun firstDiscoveries(scope: DiscoveryScope): List<Discovery> = discoveries.getOrPut(scope) {
+        val all = discoveries[DiscoveryScope.All]
+        if (scope == DiscoveryScope.Artists && all != null) {
+            all.filter { it.dimension == Dimension.Artist }
+        } else {
+            history.discoveries(if (scope == DiscoveryScope.Artists) 1L else 0L) { dimension, id, name, first ->
+                Discovery(Dimension.entries[dimension.toInt()], requireNotNull(id), name ?: "Unknown", requireNotNull(first))
+            }.executeAsList()
         }
     }
 
@@ -111,9 +143,10 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
     }
 
     suspend fun count(filters: Filters) = withContext(worker) {
+        filteredCount?.takeIf { it.first == filters }?.let { return@withContext it.second }
         history.filteredCount(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
             filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(), filters.skipped.asDb(),
-            filters.offline.asDb(), filters.incognito.asDb(), filters.search).executeAsOne()
+            filters.offline.asDb(), filters.incognito.asDb(), filters.search).executeAsOne().also { filteredCount = filters to it }
     }
 
     suspend fun allCount() = withContext(worker) { history.allCount().executeAsOne() }
@@ -133,8 +166,7 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
             history.clearEvents()
             history.clearBatches()
         }
-        summaries.clear()
-        discoveries = null
+        invalidateHistory()
     }
 
     suspend fun export(destination: Path, filters: Filters) = withContext(worker) {
@@ -159,7 +191,8 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
     private fun writeHistory(writer: Writer, filters: Filters, checkActive: () -> Unit) {
         writer.write("[")
         var comma = false
-        stream(filters, checkActive) { event ->
+        stream(exportRows(filters), checkActive) { row ->
+            val event = row.event()
             if (comma) writer.write(",")
             comma = true
             writer.write("\n")
@@ -213,15 +246,28 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
         }
     }
 
-    private fun stream(filters: Filters, checkActive: () -> Unit, consume: (ListeningEvent) -> Unit) {
-        val query = history.filtered(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
+    private fun analyticsRows(filters: Filters) =
+        history.analyticsRows(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
+            filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(), filters.skipped.asDb(),
+            filters.offline.asDb(), filters.incognito.asDb(), filters.search
+        ) { time, duration, title, artist, album, track, artistId, albumId, kind, device, start, end, shuffle, skipped, offline ->
+            // Analytics needs playback attributes. Export and History retain the full original row.
+            ListeningEvent("", time, duration, title, artist, album, track, artistId, albumId, null,
+                ContentType.valueOf(kind), device, null, start, end, shuffle?.let { it != 0L },
+                skipped?.let { it != 0L }, offline?.let { it != 0L }, null, "")
+        }
+
+    private fun exportRows(filters: Filters) =
+        history.filtered(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
             filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(), filters.skipped.asDb(),
             filters.offline.asDb(), filters.incognito.asDb(), filters.search)
+
+    private fun <T : Any> stream(query: Query<T>, checkActive: () -> Unit, consume: (T) -> Unit) {
         query.execute { cursor ->
             var row = 0
             while (cursor.next().value) {
                 if (row++ % 128 == 0) checkActive()
-                consume(query.mapper(cursor).event())
+                consume(query.mapper(cursor))
             }
             QueryResult.Unit
         }.value

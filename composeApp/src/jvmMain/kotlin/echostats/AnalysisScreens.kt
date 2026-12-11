@@ -16,7 +16,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import echostats.resources.*
 import java.text.NumberFormat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.daysUntil
@@ -47,8 +50,13 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
     }
     val interest = route.screen == Screen.Patterns
     val journey = route.screen == Screen.Wrapped && route.entity == null
-    when (val loaded = loadData(query, previous, prefs.zone, prefs.gapMinutes, now, state.revision, interest, journey) {
-        controller.dashboard(query, previous, prefs, now, interest, journey)
+    val discovery = when (route.screen) {
+        Screen.Discovery -> DiscoveryScope.All
+        Screen.Overview -> DiscoveryScope.Artists
+        else -> DiscoveryScope.None
+    }
+    when (val loaded = loadData(query, previous, prefs.zone, prefs.gapMinutes, now, state.revision, interest, discovery, journey) {
+        controller.dashboard(query, previous, prefs, now, state.revision, interest = interest, discovery = discovery, journey = journey)
     }) {
         Load.Loading -> Loading()
         is Load.Failed -> Failure(loaded.message)
@@ -68,7 +76,7 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
                         Screen.Artists -> Catalog(Dimension.Artist, summary, prefs, controller)
                         Screen.Tracks -> Catalog(Dimension.Track, summary, prefs, controller)
                         Screen.Albums -> Catalog(Dimension.Album, summary, prefs, controller)
-                        Screen.Wrapped -> JourneyScreen(summary.journey)
+                        Screen.Wrapped -> JourneyScreen(summary.journey, summary.periods, controller)
                         else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
                             contentPadding = PaddingValues(bottom = 26.dp)) {
                             item {
@@ -150,20 +158,17 @@ private fun RankDetails(rank: Rank, dimension: Dimension, controller: AppControl
     }
 }
 
-private enum class Sort(val label: String) {
+internal enum class Sort(val label: String) {
     Time("Listening time"), Events("Playback count"), Unique("Unique tracks"),
     First("First listened"), Last("Last listened"), Frequency("Active days"), Name("Name")
 }
 
-@Composable
-private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, controller: AppController) {
-    var search by remember { mutableStateOf("") }
-    var applied by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf(Sort.Time) }
-    LaunchedEffect(search) { delay(180); applied = search.trim() }
-    val rows = remember(summary, dimension, applied, sort) {
-        val matches = summary.ranks(dimension).filter {
-            it.name.contains(applied, ignoreCase = true) || it.subtitle?.contains(applied, ignoreCase = true) == true
+internal suspend fun catalogRows(library: List<Rank>, search: String, sort: Sort): List<Rank> {
+    if (search.isEmpty() && sort == Sort.Time) return library
+    return withContext(Dispatchers.Default) {
+        val matches = if (search.isEmpty()) library else library.filterIndexed { index, rank ->
+            if (index % 128 == 0) ensureActive()
+            rank.name.contains(search, ignoreCase = true) || rank.subtitle?.contains(search, ignoreCase = true) == true
         }
         when (sort) {
             Sort.Time -> matches
@@ -172,22 +177,35 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
             Sort.First -> matches.sortedBy { it.first }
             Sort.Last -> matches.sortedByDescending { it.last }
             Sort.Frequency -> matches.sortedByDescending { it.activeDays }
-            Sort.Name -> matches.sortedBy { it.name.lowercase() }
+            Sort.Name -> matches.map { it to it.name.lowercase() }.sortedBy { it.second }.map { it.first }
         }
     }
+}
+
+@Composable
+private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, controller: AppController) {
+    var search by remember { mutableStateOf("") }
+    var applied by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(Sort.Time) }
+    LaunchedEffect(search) { delay(180); applied = search.trim() }
+    val library = summary.ranks(dimension)
+    var selection by remember(summary, dimension) { mutableStateOf(library to Sort.Time) }
+    LaunchedEffect(summary, dimension, applied, sort) {
+        selection = catalogRows(library, applied, sort) to sort
+    }
+    val (rows, displayedSort) = selection
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EchoField(search, stringResource(Res.string.search), Modifier.weight(1f), icon = Res.drawable.lucide_search) { search = it }
             EchoMenu(sort.label, Sort.entries.filter { dimension != Dimension.Track || it != Sort.Unique }, Sort::label) { sort = it }
         }
-        val library = summary.ranks(dimension)
         val maximum = library.firstOrNull()?.ms
         if (rows.isEmpty()) {
             Card(Modifier.fillMaxWidth()) { Txt("No matches for this search.", muted = true) }
         } else LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).clip(EchoShape.panel).background(Echo.current.surface),
             verticalArrangement = Arrangement.spacedBy(if (prefs.compact) 0.dp else 3.dp),
             contentPadding = PaddingValues(bottom = 8.dp)) {
-            item {
+            item(contentType = "catalog header") {
                 Row(Modifier.fillMaxWidth().background(Echo.current.accentSurface).padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     LucideIcon(when (dimension) {
@@ -203,15 +221,16 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
                     }
                 }
             }
-            itemsIndexed(rows, key = { _, rank -> rank.key }) { index, rank ->
+            itemsIndexed(rows, key = { _, rank -> rank.key }, contentType = { _, _ -> "catalog row" }) { index, rank ->
                 Column(Modifier.padding(horizontal = 15.dp)) {
-                    val metadata = listOfNotNull(rank.subtitle, when (sort) {
+                    val detail = when (displayedSort) {
                         Sort.First -> stamp(rank.first, prefs)
                         Sort.Last -> stamp(rank.last, prefs)
                         Sort.Unique -> "${rank.tracks} tracks"
                         Sort.Frequency -> "${rank.activeDays} active days"
                         else -> null
-                    }).joinToString(" · ").ifBlank { null }
+                    }
+                    val metadata = if (detail == null) rank.subtitle else rank.subtitle?.let { "$it · $detail" } ?: detail
                     RankRow(rank, dimension, controller, metadata, position = index + 1, maximum = maximum)
                     Rule()
                 }
@@ -224,7 +243,8 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
 private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, controller: AppController, wide: Boolean) {
     val s = data.current
     val prefs = state.preferences
-    val history = loadData(state.query(), state.revision) { controller.history(state.query(), false, 0) }
+    val query = state.query()
+    val history = loadData(query, state.revision) { controller.recentPlayback(query) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(13.dp),
         contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -277,7 +297,7 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
             Card(Modifier.fillMaxWidth()) {
                 SectionTitle("Recent playback", Res.drawable.lucide_history)
                 val page = (history as? Load.Data)?.value
-                page?.events?.take(8)?.forEach { event ->
+                page?.forEach { event ->
                     Txt("${stamp(event.timestamp, prefs)} · ${event.title ?: "Unknown"} · ${duration(event.playedMs)}", 13)
                 }
                 EchoButton("Open filtered history") {
@@ -377,10 +397,10 @@ private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
         }
     }
     Bento(wide, first = { modifier ->
-        InterestCard("Artist phases", "Peak 14-day windows with at least five plays and 35% of listening time.",
+        InterestCard("Artist phases", "Consecutive active days above the artist’s usual share of selected time.",
             s.phases, Dimension.Artist, modifier, controller)
     }, second = { modifier ->
-        InterestCard("Track obsessions", "Peak 7-day windows scored by repeats, share and concentration.",
+        InterestCard("Track obsessions", "Consecutive active days above the track’s usual share of selected time.",
             s.obsessions, Dimension.Track, modifier, controller)
     })
     Card(Modifier.fillMaxWidth()) {
@@ -407,9 +427,10 @@ private fun InterestCard(
         Txt(description, 12, muted = true)
         if (entries.isEmpty()) Txt("No qualifying windows.", muted = true)
         entries.take(5).forEach { entry ->
-            ActionRow(entry.name, "${entry.first} – ${entry.last} · ${entry.events} events · ${percent(entry.share)} of time") {
+            ActionRow(entry.name, "${entry.first} – ${entry.last} · ${entry.activeDays} active days · ${entry.events} plays · ${percent(entry.share)} of time (usual ${percent(entry.baseline)})") {
                 controller.details(Entity(dimension, entry.key, entry.name))
             }
+            entry.previousEnd?.let { Txt("Latest recurrence: run ended $it, elevated again from ${entry.returnStart}", 12, muted = true) }
         }
     }
 }
@@ -470,6 +491,9 @@ private fun Sessions(s: Summary, state: AppState, controller: AppController, wid
             Txt("Approximate start · ${stamp(session.start, state.preferences)}")
             Txt("Ended · ${stamp(session.end, state.preferences)}")
             Txt("${duration(session.span)} span · ${duration(session.ms)} played · ${session.tracks} tracks · ${session.artists} artists")
+            Fact("Estimated time with playback", duration(session.coveredMs))
+            Fact("Inactive time within session", duration(session.span - session.coveredMs))
+            Txt("Simultaneous playback counts once in covered time. Played time adds the durations reported by all devices.", 13, muted = true)
             Txt(listOfNotNull(session.mainArtist, session.devices.joinToString(", ").ifBlank { null }).joinToString(" · "), muted = true)
             (playback as? Load.Data)?.value?.events?.take(80)?.forEach { event ->
                 Txt("${event.title ?: "Unknown"} · ${duration(event.playedMs)}", 13)
@@ -511,8 +535,9 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
     var editing by remember { mutableStateOf<Boolean?>(null) }
     val qa = state.query(a, null)
     val qb = state.query(b, null)
-    val data = loadData(qa, qb, state.preferences.zone, state.preferences.gapMinutes, state.revision) {
-        controller.dashboard(qa, qb, state.preferences, state.today, compare = true)
+    val data = loadData(qa, qb, state.preferences.zone, state.preferences.gapMinutes, state.today, state.revision) {
+        controller.dashboard(qa, qb, state.preferences, state.today, state.revision,
+            discovery = DiscoveryScope.Artists, previousDiscovery = DiscoveryScope.Artists, compare = true)
     }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -543,6 +568,9 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
                         CompareRow("Metric", "Period A", "Period B")
                         CompareRow("Listening time", duration(x.ms), duration(y.ms))
                         CompareRow("Time per calendar day", duration(x.ms / aDays), duration(y.ms / bDays))
+                        CompareRow("Observed active days", x.timeline.size.toString(), y.timeline.size.toString())
+                        CompareRow("Time per active day", x.timeline.size.takeIf { it > 0 }?.let { duration(x.ms / it) } ?: "—",
+                            y.timeline.size.takeIf { it > 0 }?.let { duration(y.ms / it) } ?: "—")
                         CompareRow("Playback events", number(x.count), number(y.count))
                         CompareRow("Artists", x.ranks(Dimension.Artist).size.toString(), y.ranks(Dimension.Artist).size.toString())
                         CompareRow("Tracks", x.ranks(Dimension.Track).size.toString(), y.ranks(Dimension.Track).size.toString())
@@ -556,6 +584,7 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
                         SectionTitle("Artist changes from B to A", Res.drawable.lucide_arrow_left_right)
                         Fact("Artist play share redistributed", percent(comparison.turnover))
                         Txt("${comparison.shared} shared artists · ${number(comparison.playsA)} identified plays in A · ${number(comparison.playsB)} in B", 13, muted = true)
+                        comparison.shareMovers.forEach { Fact(it.name, "%+.1f pp of artist plays".format(it.shareChange * 100)) }
                         comparison.changes.forEach { (name, change) ->
                             Txt("$name · ${if (change > 0) "+" else "−"}${duration(kotlin.math.abs(change))}")
                         }
@@ -590,17 +619,61 @@ private fun CompareRow(label: String, left: String, right: String) {
 }
 
 @Composable
-private fun JourneyScreen(months: List<ListeningMonth>) {
+private fun JourneyScreen(months: List<ListeningMonth>, periods: List<ListeningPeriod>, controller: AppController) {
+    var monthly by remember(months) { mutableStateOf(false) }
+    var selected by remember(periods) { mutableStateOf(periods.lastIndex) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
+            Segments(listOf(false, true), monthly, { if (it) "Monthly overview" else "Listening periods" }) { monthly = it }
+        }
+        if (!monthly) item {
             Card(Modifier.fillMaxWidth(), hero = true) {
-                SectionTitle("Your artist mix over time", Res.drawable.lucide_audio_waveform)
-                Txt("Effective artists is the number of equally represented artists giving the same diversity. Compare play counts and time spent, month by month.")
-                Txt("Months follow the current filters and time zone. Sparse or partial months can show large swings.", 13, muted = true)
+                SectionTitle("Listening periods", Res.drawable.lucide_audio_waveform)
+                Txt("Compare artist play shares across four active days at a time. Both alternating-day samples must support a shift. Gaps over 30 days restart the timeline.", 13, muted = true)
+                if (periods.isEmpty()) Txt("At least four days with identified artists are needed within one stretch.")
+                else {
+                    val period = periods[selected]
+                    Txt("${period.first} – ${period.last}", 21, weight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        EchoButton("Previous", enabled = selected > 0) { selected-- }
+                        EchoButton("Next", enabled = selected < periods.lastIndex) { selected++ }
+                    }
+                    val timeline = androidx.compose.foundation.lazy.rememberLazyListState()
+                    LaunchedEffect(selected) { timeline.scrollToItem(selected) }
+                    androidx.compose.foundation.lazy.LazyRow(state = timeline, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(periods.size, key = { periods[it].first.toString() }) { i ->
+                            EchoButton(periods[i].first.toString(), selected = i == selected) { selected = i }
+                        }
+                    }
+                    Fact("Calendar days spanned", (period.first.daysUntil(period.last) + 1).toString())
+                    Fact("Active days", period.days.toString())
+                    Fact("Identified plays", number(period.plays))
+                    Fact("Effective artists by plays", "%.1f".format(period.effective))
+                    Fact("Observed artists", period.richness.toString())
+                    Fact("Effective artists by time", period.effectiveByTime?.let { "%.1f".format(it) } ?: "No positive duration")
+                    Fact("Common artists by plays (q=2)", "%.1f".format(period.commonByPlays))
+                    Fact("Common artists by time (q=2)", period.commonByTime?.let { "%.1f".format(it) } ?: "No positive duration")
+                    Txt("The q=2 measure gives more weight to frequently heard artists.", 12, muted = true)
+                    Txt("Effective artists counts equally represented artists giving the same diversity. Shares below use identified plays.", 12, muted = true)
+                    period.shift?.let { Fact("Artist share moved across boundary", percent(it)) }
+                    period.artists.forEach { artist ->
+                        val share = artist.plays.toDouble() / period.plays
+                        ActionRow(artist.name, "${number(artist.plays)} plays · ${percent(share)}") {
+                            controller.details(Entity(Dimension.Artist, artist.id, artist.name))
+                        }
+                        val history = if (artist.seenBefore) "Heard earlier in selection" else "First observed in selection"
+                        val delta = artist.previousShare?.let { " · %+.1f pp from previous period".format((share - it) * 100) }.orEmpty()
+                        Txt(history + delta, 12, muted = true)
+                        Meter(share.toFloat())
+                    }
+                    val others = period.plays - period.artists.sumOf { it.plays }
+                    if (others > 0) Fact("Other artists", percent(others.toDouble() / period.plays))
+                    period.track?.let { Fact("Most played identified track", it) }
+                }
             }
         }
-        itemsIndexed(months.asReversed(), key = { _, m -> m.firstDay.toString() }) { _, month ->
+        if (monthly) itemsIndexed(months.asReversed(), key = { _, m -> m.firstDay.toString() }) { _, month ->
             Card(Modifier.fillMaxWidth()) {
                 Txt(month.firstDay.toString().substringBeforeLast("-"), 21, weight = FontWeight.SemiBold)
                 Txt("${month.activeDays} active days · ${number(month.identified)} of ${number(month.events)} events with an artist", 13, muted = true)

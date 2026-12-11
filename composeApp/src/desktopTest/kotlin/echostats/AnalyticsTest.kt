@@ -30,6 +30,7 @@ class AnalyticsTest {
         assertEquals(90_000L, result.ms)
         assertEquals(2L, result.sessionCount)
         assertEquals(1_860_000L, result.longestSession?.span)
+        assertEquals(60_000L, result.longestSession?.coveredMs)
         assertEquals(2, result.longestRepeat)
         assertEquals(2, result.streak)
         assertEquals(.5, result.skipRate)
@@ -49,6 +50,7 @@ class AnalyticsTest {
         assertEquals(listOf(1L, 4L), result.recentSessions.map { it.count })
         assertEquals(50L, result.longestSession?.span)
         assertEquals(54L, result.longestSession?.ms)
+        assertEquals(50L, result.longestSession?.coveredMs)
         assertEquals(2L, result.sequence?.eligible)
         assertEquals(3L, analyze(rows.filter { it.playedMs != 45L }.dropLast(1), 5).finish().sessionCount)
     }

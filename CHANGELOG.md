@@ -10,13 +10,19 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ### Added
 - Open tracks, podcast episodes, and audiobook chapters from track details, rankings, and playback history in Spotify, with a web fallback.
+- Compare shows observed active days, time per active day and the largest artist play-share changes.
+- Listening Journey opens on selectable active-day periods with artist shares, observed returns and diversity.
+- Session details separate simultaneous playback coverage, idle gaps and summed playback time.
 - Activity identifies the shortest local-hour window covering half of the selected playback time or events, including overnight windows and ties.
 - Listening patterns shows recurring artist-to-artist transitions, their session counts and a destination-frequency baseline.
 - Listening journey shows the net change in artist shares over three monthly transitions alongside the total movement, including reversals.
+- Add an optional R8 and resource-shrunk Android release build for performance testing.
 
 ### Changed
+- Artist phases and track obsessions show sustained above-baseline runs, their underlying plays and the most recent recurrence.
 - Replaced Wrapped slides with Listening journey, a monthly view of effective artist counts, returning plays and changes in artist mix. Compare now reports artist share turnover alongside time differences.
-- Reuse the two most recent analytical summaries across compatible screens.
+- Reuse recent analytical summaries and the current History result count. Read only the playback fields and discovery dimensions required by each summary.
+- Run catalog search and sorting off the UI thread, and fetch only the visible recent plays for entity details.
 
 ### Fixed
 - A long playback can now join multiple earlier sessions. Session counts, spans and recurring artist transitions use the reconstructed boundaries.
