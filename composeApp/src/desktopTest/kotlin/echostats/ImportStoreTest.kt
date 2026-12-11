@@ -18,6 +18,41 @@ class ImportStoreTest {
     private val today = LocalDate(2026, 1, 16)
 
     @Test
+    fun summaryAndCountCachesRespectScopeFiltersRevisionAndWrites() = runBlocking {
+        temp { root ->
+            val file = root.resolve("extended.json").apply { writeText(fixture("extended.json")) }
+            openDesktopStore(root.resolve("history.db")).use { store ->
+                val all = Filters()
+                val filtered = Filters(type = ContentType.Music, from = Instant.parse("2026-01-15T00:00:00Z").toEpochMilliseconds())
+                suspend fun summary(scope: DiscoveryScope, filters: Filters = all, revision: Int = 0) =
+                    store.summary(filters, TimeZone.UTC, 30 * 60_000L, today, discovery = scope, revision = revision)
+
+                assertEquals(0L, store.count(filtered))
+                assertEquals(0L, summary(DiscoveryScope.Artists).count)
+                assertEquals(3L, store.import(desktopImport(listOf(file))).added)
+                assertEquals(2L, store.count(filtered))
+                assertEquals(3L, store.count(all))
+
+                val artists = summary(DiscoveryScope.Artists)
+                assertEquals(3L, artists.count)
+                assertTrue(artists.discoveries.isNotEmpty())
+                assertSame(artists, summary(DiscoveryScope.Artists))
+                assertNotSame(artists, summary(DiscoveryScope.Artists, revision = 1))
+                val full = summary(DiscoveryScope.All)
+                assertTrue(full.discoveries.any { it.dimension == Dimension.Track })
+                assertEquals(full.discoveries.filter { it.dimension == Dimension.Artist }, artists.discoveries)
+                assertEquals(full.copy(discoveries = emptyList()), summary(DiscoveryScope.None))
+                val fullRowAnalytics = Analytics(TimeZone.UTC, 30 * 60_000L, today)
+                store.page(filtered, ascending = true, offset = 0).forEach(fullRowAnalytics::add)
+                assertEquals(fullRowAnalytics.finish(), summary(DiscoveryScope.None, filtered))
+                store.clear()
+                assertEquals(0L, store.count(all))
+                assertTrue(summary(DiscoveryScope.All).discoveries.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun streamSelectionCanBeReopenedForPreviewAndImport() = runBlocking {
         temp { root ->
             val bytes = fixture("extended.json").encodeToByteArray()

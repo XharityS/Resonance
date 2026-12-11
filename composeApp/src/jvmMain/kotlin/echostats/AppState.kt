@@ -220,11 +220,20 @@ internal class AppController(private val store: Store, private val scope: Corout
         }
     }
 
-    suspend fun dashboard(filters: Filters, previous: Filters?, prefs: Preferences, today: LocalDate, interest: Boolean = false): Dashboard {
+    suspend fun dashboard(
+        filters: Filters, previous: Filters?, prefs: Preferences, today: LocalDate, revision: Int,
+        interest: Boolean = false, discovery: DiscoveryScope = DiscoveryScope.None,
+        previousDiscovery: DiscoveryScope = DiscoveryScope.None
+    ): Dashboard {
         val zone = prefs.timeZone
         val gap = prefs.gapMinutes * 60_000
-        return Dashboard(store.summary(filters, zone, gap, today, interest), previous?.let { store.summary(it, zone, gap, today) })
+        return Dashboard(
+            store.summary(filters, zone, gap, today, interest, discovery, revision),
+            previous?.let { store.summary(it, zone, gap, today, discovery = previousDiscovery, revision = revision) }
+        )
     }
+
+    suspend fun recentPlayback(filters: Filters) = store.page(filters, ascending = false, offset = 0, size = 8)
 
     suspend fun history(filters: Filters, oldFirst: Boolean, page: Int): HistoryPage =
         HistoryPage(store.page(filters, oldFirst, page * 80L), store.count(filters))

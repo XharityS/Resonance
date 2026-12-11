@@ -8,6 +8,13 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ## [Unreleased]
 
+### Added
+- Add an optional R8 and resource-shrunk Android release build for performance testing.
+
+### Changed
+- Reuse recent analytical summaries and the current History result count. Read only the playback fields and discovery dimensions required by each summary.
+- Run catalog search and sorting off the UI thread, and fetch only the visible recent plays for entity details.
+
 ## [0.3.0-beta.1] - 2026-12-06
 
 ### Added

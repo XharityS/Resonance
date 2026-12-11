@@ -46,6 +46,14 @@ if (androidEnabled) {
             versionName = project.version.toString()
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
+        // Keep the installed release unchanged until the shrunk build passes device workflow checks.
+        if (providers.gradleProperty("shrinkAndroid").orNull == "true") {
+            buildTypes.getByName("release") {
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            }
+        }
         compileOptions {
             sourceCompatibility = JavaVersion.VERSION_17
             targetCompatibility = JavaVersion.VERSION_17

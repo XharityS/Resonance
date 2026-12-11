@@ -1,0 +1,96 @@
+# EchoStats performance
+
+## Findings and changes
+
+- **Repeated analytics.** Opening screens with the same selection could scan and aggregate the entire history again. A JVM thread dump during the baseline million-row run caught the summary worker in SQLite's cursor step. Analytics now reads only the columns it uses. A two-entry LRU cache reuses completed summaries with matching filters, timezone, session threshold, date, analytics options and revision. Import and clear invalidate both entries. The trade-off is that up to two sets of aggregate results remain in memory. The cache holds aggregates and recent sessions, with no copy of raw playback history.
+- **Discovery during startup.** The Overview only displays artist discoveries. The previous query grouped tracks and albums as well. Overview, Compare and Wrapped now request artist discovery. Discovery still shows all three dimensions. Other screens skip the query.
+- **History pagination.** A SQL count with the current filters ran on every page. The shared store now retains the latest count and invalidates it after history changes. Changing the search or a filter still triggers a fresh count. Exact page totals and ordering are preserved. Entity details fetch eight plays without a count.
+- **Catalog work on the UI thread.** Lazy catalog and History item keys were already based on stable identities. Catalog search and sort processed every rank in composition. The default unfiltered catalog now reuses the already ranked list. Other queries run on a background dispatcher, and replacing a query cancels its job and discards obsolete results. The header has its own lazy content type. Catalogs still load aggregate ranks in memory for full-catalog ordering and search.
+- **Rendering and artwork.** Lists use generated marks and bundled Lucide vectors. There is no artwork download, image cache or network prefetch pipeline. Desktop opens its database off the UI thread and Android performs its store queries on a worker; only the selected analytic view loads. Chart series are grouped to at most 120 points and the heatmap draws a fixed 24 × 7 grid. The radial visualization, heatmap interactions and animations were preserved. Chart and resize frame times still need a graphics trace. The Desktop launcher defaults to Skiko software rendering in a Wayland session unless a backend is explicitly set. Record that backend and the UI scale when comparing Linux/Intel measurements with Windows and macOS.
+
+## Benchmarks
+
+The benchmark generates deterministic histories with 10,000, 100,000, 500,000 and 1,000,000 plays. The fixture has repeated favorites, a longer tail, albums, different playback durations and missing metadata. The high end compresses sessions into up to 15 years to exercise long histories. All benchmark runs import JSON into a fresh on-disk SQLite database, then reopen it in the same process. The database and import file were on Linux tmpfs to fit the large runs. This favors filesystem latency compared with phone storage. The million-row run requires about 1.1 GiB of temporary storage.
+
+Linux x86-64 cloud VM, AMD EPYC 9V74, two CPU cores of quota, 8 GiB cgroup memory limit, Temurin JVM 21.0.13.1. Baseline is main at e231a09 with the benchmark harness applied. Cold summary means the first summary on a reopened Store in the same JVM, with no application summary cache. Warm summary, next search page and last page are each the median of three calls. The search measurements include both selecting 80 rows and obtaining the exact match count. Peak RSS is Linux VmHWM for the complete JVM test process, including the import. These are elapsed times for synthetic desktop storage and analytics, without Compose frame timing or process startup.
+
+Each cell shows baseline → optimized. Times are in milliseconds. Peak RSS is in MiB.
+
+| Events | Cold summary | Warm summary | First search | Next search page |
+|---:|---:|---:|---:|---:|
+| 10,000 | 293.0 → 251.0 | 103.7 → 0.2 | 20.0 → 19.0 | 8.1 → 4.2 |
+| 100,000 | 1,299.0 → 824.0 | 715.7 → 0.2 | 102.0 → 67.0 | 63.3 → 3.7 |
+| 500,000 | 5,045.0 → 3,306.0 | 3,125.9 → 0.3 | 300.0 → 299.0 | 287.5 → 6.9 |
+| 1,000,000 | 9,575.0 → 6,078.0 | 6,239.6 → 0.3 | 572.0 → 572.0 | 570.1 → 2.0 |
+
+| Events | Import | DB reopen | Deepest page | Peak RSS |
+|---:|---:|---:|---:|---:|
+| 10,000 | 954.0 → 1,104.0 | 1.0 → 1.0 | 5.1 → 5.8 | 176 → 172 |
+| 100,000 | 4,634.0 → 4,084.0 | 1.0 → 2.0 | 47.6 → 43.3 | 309 → 209 |
+| 500,000 | 21,785.0 → 19,895.0 | 2.0 → 2.0 | 214.4 → 214.4 | 428 → 295 |
+| 1,000,000 | 41,441.0 → 41,592.0 | 2.0 → 2.0 | 431.1 → 431.6 | 535 → 381 |
+
+Use the project JDK and run each task with a fresh test execution. Results are printed in the test XML under `composeApp/build/test-results/desktopTest/`.
+
+```sh
+for rows in 10000 100000 500000 1000000; do
+  ECHOSTATS_BENCHMARK_ROWS=$rows ./gradlew :composeApp:desktopTest \
+    --tests echostats.PerformanceTest --rerun
+  sed -n '/Performance rows=/p' composeApp/build/test-results/desktopTest/TEST-echostats.PerformanceTest.xml
+done
+```
+
+To reproduce the baseline, copy the same harness into a separate checkout. The baseline always computes discovery for all three dimensions. The optimized benchmark requests artists, matching Overview.
+
+```sh
+git worktree add --detach ../resonance-perf-baseline e231a09
+bench=composeApp/src/desktopTest/kotlin/echostats/PerformanceTest.kt
+sed 's/, discovery = DiscoveryScope.Artists//g' "$bench" > "../resonance-perf-baseline/$bench"
+```
+
+Run the benchmark loop in that checkout too. Use one workload at a time for comparable absolute timings. The reported workloads ran serially. These single-run cold measurements are indicative. Import and deep pagination were controls and still need optimization.
+
+Android builds use Gradle 8.14.3, AGP 8.13.2, Kotlin 2.2.21, Compose Multiplatform 1.9.3 and SQLDelight 2.2.1. Use `-PshrinkAndroid=true` to build an experimental release with R8 and resource shrinking. The standard release remains the default. Keep the two APKs in separate locations for size and workflow checks because both variants write to the same output path.
+
+```sh
+./gradlew -PenableAndroid=true :composeApp:assembleRelease
+cp composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk /tmp/echostats-standard.apk
+./gradlew -PenableAndroid=true -PshrinkAndroid=true :composeApp:assembleRelease
+cp composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk /tmp/echostats-shrunk.apk
+wc -c /tmp/echostats-standard.apk /tmp/echostats-shrunk.apk
+unzip -l /tmp/echostats-standard.apk 'assets/dexopt/*'
+```
+
+| Android release package | APK bytes | Bundled baseline profile |
+|---|---:|---:|
+| Standard | 6,931,073 | 7,454 bytes |
+| R8 and resource shrinking | 1,808,074 | 4,081 bytes |
+
+R8 and resource shrinking reduced the unsigned APK by 73.9%. Both ZIPs passed integrity checks and declare the same application ID, version, minimum SDK and target SDK. Both contain the compiled dependency baseline profile and metadata. No extra keep rules or tooling upgrades were required to build the candidate. The packaging runs excluded `lintVitalRelease` because the cloud Gradle cache lacked the Android release lint dependency. Debug and release APKs were built. Runtime workflow checks, profile impact, and frame timing for the shrunk candidate remain unverified. Size savings alone do not measure startup or scrolling.
+
+## Physical Android verification
+
+Use a separate test installation with the same signing key for both release candidates. Run the existing Android workflow tests with `./gradlew -PenableAndroid=true :composeApp:connectedDebugAndroidTest`. On each signed release, manually verify startup after reinstall and update, JSON and ZIP import, duplicate handling, restart with the saved database, filters, search, charts, JSON export and SQLite backup. Use synthetic data for captured traces.
+
+The ADB harness records cold launches, graphics frame statistics and an app memory snapshot without external benchmark dependencies. It uses the device selected by ADB or `ANDROID_SERIAL`.
+
+```sh
+scripts/android-performance.sh cold poco-c65-release-startup.txt 5
+scripts/android-performance.sh reset
+# Perform the fixed fling sequence on the test device.
+scripts/android-performance.sh capture poco-c65-release-tracks-first-flings.txt
+```
+
+1. On the POCO C65, record the Android version, build variant, compilation mode, dataset size and thermal conditions. Install a release candidate, import the fixture, close the app and leave the device at a stable temperature.
+2. Collect at least five cold launches with `adb shell am force-stop app.echostats` followed by `adb shell am start -W -n app.echostats/echostats.MainActivity`. For warm launches, leave the process alive and finish the Activity with Back from Overview before repeating the start command. Check that the PID survives and that the launch reports a warm state. On Android versions that move the root activity to the background on Back, a subsequent hot launch needs its own category. Report the first rendered frame from the launch command separately from the time until the summary can be interacted with. Capture the latter from video or UI automation that waits for the dashboard's populated content.
+3. For Tracks, reset `adb shell dumpsys gfxinfo app.echostats reset`, perform the same fling sequence immediately on entry for three seconds and then repeat after ten seconds. Collect `adb shell dumpsys gfxinfo app.echostats framestats`. Repeat for Artists, Albums and History. Save each run separately, and compare within the same device, scroll distance and display settings.
+4. Save a system trace during the same sequence. In Android Studio's System Trace or Perfetto, include scheduling, CPU frequency, rendering and ART events. Inspect initial measure/layout, text initialization, GC, main thread activity and RenderThread. On Android 12 and later use FrameTimeline to identify missed deadlines. Sample `adb shell dumpsys meminfo app.echostats` before and after the same scroll.
+5. Compare ordinary release with freshly installed and previously used copies. If measuring the effect of ART compilation, record the compilation mode and change it only on a test installation. The reported POCO C65 warm-up is consistent with several startup costs. The desktop timings do not establish which one causes the slow first flings.
+
+Baseline and Startup Profiles generated from EchoStats user journeys and automated Macrobenchmark tests are open. The Android Gradle toolchain can package profiles from dependencies. App-specific profiles should be generated in a release-like target on a compatible device and evaluated with the startup and scroll scenarios above before enabling them by default.
+
+## Remaining work and branch integration
+
+Physical-device Android startup, first-fling timing, release workflow smoke tests, and hardware rendering on Linux/Intel, Windows and macOS remain unverified. First filtered History count and deep offset pagination still scan matches. The benchmark reports the latter as a control. Server-side pagination of catalog ranks would need to preserve every supported order and filter, with regression measurements on low-memory devices.
+
+The branch is based on main and does not change analytics formulas. When integrating with `feature/analytics-v2`, reconcile the summary cache and worker paths in `Store.kt` and the dashboard request options in `AppState.kt` and `AnalysisScreens.kt`. Preserve the analytics branch's Journey options, two-pass session reconstruction and tests. The analytical row projection retains the playback type used by artist transitions. Carry over the analytics branch's interval query when resolving `History.sq`.
