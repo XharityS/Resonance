@@ -51,7 +51,7 @@ data class Rank(
 
 data class Session(
     val start: Long, val end: Long, val ms: Long, val count: Long, val artists: Int,
-    val tracks: Int, val mainArtist: String?, val devices: List<String>
+    val tracks: Int, val mainArtist: String?, val devices: List<String>, val coveredMs: Long = 0
 ) {
     val span get() = end - start
 }
@@ -168,8 +168,20 @@ private class SessionCounter(event: ListeningEvent) {
     val tracks = hashSetOf<String>()
     val devices = linkedSetOf<String>()
 
+    private data class Interval(val start: Long, val end: Long)
+    private val intervals = ArrayDeque<Interval>()
+    private var covered = 0L
+
     fun add(event: ListeningEvent) {
-        start = minOf(start, event.timestamp - event.playedMs)
+        var left = event.timestamp - event.playedMs
+        while (intervals.isNotEmpty() && intervals.last().end >= left) {
+            val previous = intervals.removeLast()
+            covered -= previous.end - previous.start
+            left = minOf(left, previous.start)
+        }
+        intervals.addLast(Interval(left, event.timestamp))
+        covered += event.timestamp - left
+        start = minOf(start, left)
         end = event.timestamp
         count++
         ms += event.playedMs
@@ -179,7 +191,7 @@ private class SessionCounter(event: ListeningEvent) {
     }
 
     fun result() = Session(start, end, ms, count, artists.size, tracks.size,
-        artists.maxByOrNull { it.value }?.key, devices.toList())
+        artists.maxByOrNull { it.value }?.key, devices.toList(), covered)
 }
 
 /** Feed selected intervals in end-time order before aggregating the same selection. */

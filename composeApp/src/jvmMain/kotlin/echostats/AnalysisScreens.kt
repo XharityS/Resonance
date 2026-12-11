@@ -457,6 +457,9 @@ private fun Sessions(s: Summary, state: AppState, controller: AppController, wid
             Txt("Approximate start · ${stamp(session.start, state.preferences)}")
             Txt("Ended · ${stamp(session.end, state.preferences)}")
             Txt("${duration(session.span)} span · ${duration(session.ms)} played · ${session.tracks} tracks · ${session.artists} artists")
+            Fact("Estimated time with playback", duration(session.coveredMs))
+            Fact("Inactive time within session", duration(session.span - session.coveredMs))
+            Txt("Simultaneous playback counts once in covered time. Played time adds the durations reported by all devices.", 13, muted = true)
             Txt(listOfNotNull(session.mainArtist, session.devices.joinToString(", ").ifBlank { null }).joinToString(" · "), muted = true)
             (playback as? Load.Data)?.value?.events?.take(80)?.forEach { event ->
                 Txt("${event.title ?: "Unknown"} · ${duration(event.playedMs)}", 13)
