@@ -11,7 +11,7 @@ Extended history provides playback ends, reported time and sometimes service ide
 | Listening time and qualified streams | Additive reported milliseconds and a count at the explicit 30-second cutoff. Parallel devices can add overlapping time. Short tracks are disadvantaged by the cutoff. |
 | Repeat intensity and runs | Distinct tracks relative to identified plays depends on selection length. Runs depend on playback-end order and missing identity. |
 | Artist and track entropy | Normalized Shannon entropy describes evenness relative to the observed catalog. Two equally frequent artists and twenty equally frequent artists both score one. |
-| Loyalty, phases and obsessions | Active days increase with opportunity. A threshold of 35% in 14 days misses a coordinated shift among several artists. A 7-day peak near a filter boundary sees only part of its window. Retain the named legacy metrics for continuity. |
+| Loyalty, phases and obsessions | Active days increase with opportunity. A threshold of 35% in 14 days misses a coordinated shift among several artists. A 7-day peak near a filter boundary sees only part of its window. Phase II replaces these window scores with sustained elevation. |
 | Sessions, streaks and peak hours | Session spans depend on the chosen inactivity gap and the accuracy of inferred playback starts. Streaks count local calendar days. Peaks assign all time to the local end hour. All three are sensitive to missing coverage. |
 | Discovery and comparisons | First recorded listens depend on imported coverage. Absolute differences across unequal periods conflate volume and composition. Per-day time adjusts for period length but does not characterize a redistribution between artists. |
 
@@ -48,7 +48,7 @@ Activity searches all 24 local end-hour starts for the shortest contiguous circu
 
 ## Execution
 
-Journey updates sparse counts, times and half-month histograms in expected constant time per event. Closing a month compares its artists with the previous month in linear time in their combined cardinality. Additional working storage is O(U + M), for U identified artists seen across the selection and M monthly outputs, including the current and previous sparse distributions. The base engine still has its own entity, day and session aggregates. Journey keeps no event list. The legacy entity-day interest windows and the monthly model are independently optional. Overview requests neither. Compare's artist maps and change ranking are built on a background dispatcher.
+Journey updates sparse counts, times and half-month histograms in expected constant time per event. Closing a month compares its artists with the previous month in linear time in their combined cardinality. Additional working storage is O(U + M), for U identified artists seen across the selection and M monthly outputs, including the current and previous sparse distributions. The base engine still has its own entity, day and session aggregates. Journey keeps no event list. The entity-day interest scan and Journey models are independently optional. Overview requests neither. Compare's artist maps and change ranking are built on a background dispatcher.
 
 Before aggregating a filtered selection, scan its end times and durations in playback-end order. Each interval replaces the trailing session ends it overlaps or reaches within the inactivity threshold. Each end is inserted and removed at most once. This pass costs O(N) time and retains one timestamp per provisional session. The event pass uses those final boundaries for session summaries and artist transitions. Parallel device durations still contribute separately to total playback time.
 
@@ -81,3 +81,49 @@ With the four-month calculation enabled, a follow-up run of the same streaming h
 | 100000 | 351 | 133192 |
 | 500000 | 575 | 222252 |
 | 1000000 | 1306 | 368048 |
+
+## Phase II — reading a listening period
+
+Open **Listening Journey → Listening periods** with All time selected. Choose a date on the horizontal strip or use Previous and Next. The strip orders periods chronologically with equal-width controls. Read the actual dates and calendar-day span for elapsed time. Select an artist to open its library details. **Monthly overview** retains the original month-by-month measures.
+
+The period detector is an offline descriptive heuristic. It consumes identified artist plays in end-time order and groups four local active dates per evidence block. Missing artist IDs do not advance the block. The alternating dates give two samples per block. For consecutive complete blocks, split at the newer block’s first date when **all four** cross-block total variation distances exceed **both** within-block distances by more than 1e-10. TV = 1 − Σ min(pᵢ,qᵢ), using normalized artist play counts. This reuses the monthly detector’s explainable distance while allowing the boundary to fall within a calendar month. Four days is the smallest even block with more than one day per replicate. It is an evidence requirement, not an empirically calibrated optimum. Incomplete final blocks extend a supported period. Stretches with fewer than four identified active days yield no period. A gap exceeding 30 calendar days resets comparisons.
+
+Regularized global segmentation needs a penalty and retrospective optimization. Adjacent-block TV needs neither a learned penalty nor a dense artist matrix. Jensen–Shannon divergence would also compare sparse distributions, but TV directly measures redistributed play share. Calendar gaps and short returns can make a boundary imprecise. Changing the first selected day changes the alignment. Smooth drift can produce several boundaries, or none if adjacent blocks differ less than their internal noise. A stable period means this detector did not separate its blocks. A single highly repetitive day can distort a block, particularly if another outlier falls in its opposite replicate.
+
+Bars show up to four leading artists with the remaining share explicitly grouped. Percentage-point changes use the previous whole period. Boundary strength uses the two neighboring evidence blocks. Track names come from identified track IDs. New and returning labels describe the selection only. Richness is the number of observed artist IDs (Hill q=0). Shannon effective diversity (q=1) is exp(−Σp ln p). Inverse Simpson (q=2) is 1/Σp² and emphasizes common artists. Calculate q=1 and q=2 separately with play shares and duration shares. Zero-time plays contribute to counts and richness. Time-weighted effective diversity is undefined if all identified durations are zero. The compact bar view keeps drill-down readable on phones where a multiyear stacked chart with many artists would obscure small shares.
+
+## Sustained and recurring interests
+
+Open **Listening patterns → Artist phases** or **Track obsessions**. For entity i, let bᵢ = its reported milliseconds divided by all reported milliseconds in the selection. Seek runs of consecutive active dates where its daily time share exceeds bᵢ by more than 1e-10. A missing entity on an active date, zero-time date, below-baseline date or gap longer than 30 calendar days breaks the run. Require two elevated dates and at least two other positive-duration dates. This rejects isolated spikes and constant moderate or heavy attention. A burst can be explored in History but does not qualify as sustained.
+
+For each entity, show the run maximizing tᵢ − bᵢT, where T is total reported time across those dates and tᵢ is the entity's time. Rank candidates by this excess duration. It favors absolute listening volume. Event count, active dates, baseline and run share remain visible. For recurring interests show the end and restart dates of the most recent pair of qualifying runs, which can differ from the highest-volume run. A break can mean reduced share or incomplete coverage. Two runs do not establish periodicity. Changing the selection changes the retrospective baseline. Parallel playback contributes additively to this measure.
+
+## Session coverage and cost
+
+Within each final session, insert estimated intervals [end − duration, end] in end-time order. Pop and merge every trailing disjoint interval reached by the new start, subtracting its old length from coverage before adding the merged length. Each interval enters and leaves the stack at most once. Elapsed span = latest end − earliest start. Idle = span − union coverage. Reported play time still sums overlaps, including simultaneous devices. Zero-duration events add no coverage. Midnight and time zones affect local date labels but not epoch interval arithmetic.
+
+Coverage costs O(N) time and O(K) working space for K disjoint intervals in the open session. Period detection streams events in expected O(N) plus sorting observed artist keys at each period close. Storage includes distinct artist and track labels, sparse maps for the current period and neighboring samples, the preceding period's artist counts and compact period outputs. Interest detection scans per-entity active-day tallies in linear time plus candidate ordering. Its existing tallies can grow with distinct entity-days. Store cursor cancellation and cancellation checks during the interest scan stop obsolete work. Journey and interest modules use their existing optional flags and cache keys. Monthly results, period details and recurrence use local data. No schema migration is required.
+
+The period and interest thresholds are custom heuristics. For the mathematical diversity interpretation see Hill, *Diversity and Evenness: A Unifying Notation and Its Consequences*, Ecology (1973), https://doi.org/10.2307/1934352. Current directed artist relationships retain the validated bounded transition list. Dense artist graphs, retention cohorts, and automatic labels for abrupt versus gradual change need additional validation.
+
+When integrating parallel branches preserve Journey and Patterns computation flags in the performance branch’s summary cache, keep interval fields when projecting playback rows, and reconcile the detail buttons from the Spotify branch in AnalysisScreens. The analytics branch builds independently.
+
+### Phase II validation and reproduction
+
+On the Linux x86-64 cloud worker (AMD EPYC 9V74, two CPU cores of quota, JDK 21), the full desktop suite passed 28 tests and the Android debug APK assembled. The new fixtures cover steady listening, equal versus concentrated distributions, an A→B→A return, a one-day spike, gradual drift, missing IDs, zero durations, sparse coverage and gaps. Session tests cover a long interval connecting several earlier intervals and filtering away a bridging device. The fixtures demonstrate particular outcomes rather than a population-wide false-positive rate.
+
+| Events | Period detector alone, ms | Isolated test JVM peak RSS, KiB | Full in-memory engine, ms |
+|---:|---:|---:|---:|
+| 10,000 | 59 | 85,248 | 80 |
+| 100,000 | 125 | 105,444 | 303 |
+| 500,000 | 220 | 154,436 | 751 |
+| 1,000,000 | 421 | 188,572 | 1,475 |
+
+The isolated test cycles through 4,096 artist/track templates, advancing the local day every 64 events. The full-engine test uses 40 artists and 480 tracks with both optional modules enabled, including the session boundary pass. Times are single elapsed measurements with increasing input sizes in one worker JVM per benchmark. VmHWM includes JVM overhead and earlier sizes. Device rendering, disk import and SQL latency were outside these timings. Physical POCO C65 performance and visual interaction remain unverified.
+
+```sh
+ECHOSTATS_ENGINE_BENCH=1 ./gradlew -PenableAndroid=true :composeApp:desktopTest :composeApp:assembleDebug
+ECHOSTATS_ENGINE_BENCH=1 ./gradlew :composeApp:desktopTest --tests 'echostats.PhaseTwoTest.periodBenchmark' --rerun
+```
+
+In Compare, select two ranges and inspect observed days, time per active day, shared artists and the largest signed differences in play share. In Sessions, open a session and compare played, covered and idle time. For a history with sparse artist data, switch Journey to Monthly overview to inspect coverage without requiring a supported period.

@@ -82,7 +82,7 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
             }
             QueryResult.Unit
         }.value
-        val analyzer = Analytics(zone, boundaries, asOf, interest, journey)
+        val analyzer = Analytics(zone, boundaries, asOf, interest, journey, context::ensureActive)
         stream(filters, context::ensureActive, analyzer::add)
         analyzer.finish(firsts).also {
             context.ensureActive()
