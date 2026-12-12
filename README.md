@@ -108,10 +108,13 @@ applies a global date filter. Choose All time to expand it again.
 Artist, track and album details compare listening with the selected history.
 Use the chart menu for duration, events or share of time. In Settings, open
 Library coverage to check metadata, valid Spotify links and known playback flags.
-In the 0.4.1 development branch, Settings → Restore backup checks a SQLite
+On Desktop in the 0.4.1 development branch, Settings → Restore backup checks a SQLite
 backup and shows event and import counts before you confirm replacement.
 The previous database stays on this device, including after clearing the
-current history. Read [recovery and storage limits](docs/DATABASE.md#restore-and-recovery)
+current history. Settings lists verified local copies by date and size.
+Deleting an individual copy requires confirmation. Exported files remain separate.
+Android restore is disabled on all API levels pending system picker and database
+verification. Read [recovery and storage limits](docs/DATABASE.md#restore-and-recovery)
 before restoring. In catalogs you can sort by qualified streams. In Journey
 choose a period by start year and date when there are more than eight periods.
 

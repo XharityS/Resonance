@@ -28,35 +28,88 @@ over the original one. SQLite backup export is unchanged.
 
 ## Restore and recovery
 
-Use a complete, trusted SQLite backup from Resonance. JSON, CSV, a live
-database copied without its journal, or a ZIP import cannot substitute for
-a snapshot. Keep an independent backup and close other app instances first.
-Allow space for the staged input, a full copy of the current data and
-SQLite journals. Large restores can take time.
+**Desktop only.** Choose Settings → Restore backup, check the schema and
+counts, then cancel or explicitly replace the current library. Use a trusted,
+complete SQLite export. Keep an independent backup. A copy of an open
+database without its WAL may omit recent data. Close other instances to avoid
+contention and stale views. Allow room for staging, a full copy of the
+current data, validation and SQLite journals. The file picker accepts neither
+a JSON import nor a ZIP as a database.
 
-1. Choose Restore backup in Settings. Desktop reads the selected file and
-   Android reads a document stream. Only a temporary copy beside the live
-   database is migrated. Schema 1 gains preferences. Schema 2 is current.
-   Missing or newer versions, mismatched application tables, triggers, views,
-   failed integrity or foreign key checks and invalid event types are rejected.
-2. Check the original schema, import count and event count. Cancel to leave
-   the live database alone. Confirmation replaces history, import batches
-   and SQLite preferences. Language stays with the platform.
-3. Resonance checks the staged SHA-256 digest and schema again, copies the
-   current tables into a separate database, renames it atomically and checks
-   it before updating live rows. Only the known columns are bound into the
-   existing schema. SQLite retains ownership of the live WAL and SHM files.
-   An exception before commit rolls back the replacement. If refresh fails
-   after commit, restart the app.
-4. To undo, select Review previous database in Settings. The newest matching
-   recovery file is available after restart. Each attempt that finishes the
-   recovery step can leave a new copy, even if the final write fails.
+Android restore is disabled on every API level, including restoration from
+a previous local copy. The Android store rejects staging and activation,
+the controller refuses inspection and confirmation, and the activity has
+no restore picker. Import and export remain available, including backup
+export on API 30+. Existing verified copies have the same deletion controls.
+Test real SAF permissions, stream failures, the full transaction and restart
+on supported devices before enabling restore. Compiling instrumentation
+does not verify those workflows.
 
-Files named `before-restore-*.db` contain private history. Clearing history
-does not delete them. Keep or remove older copies separately with the app
-closed. Android keeps them in app-private storage and currently has no
-individual deletion UI. A forced exit can leave `restore-stage-*` files.
-Validation checks compatibility and integrity, not authorship. The digest
-only checks for changes since review. Desktop tests cover a simulated
-pre-commit failure, invalid files, migration, cache refresh and reopen.
-Power loss, disk exhaustion and Android provider failures still need device tests.
+### Validation
+
+The original is read as a stream. Only an isolated copy of schema 1 is
+migrated to schema 2. Version 0, newer versions, nonmatching table definitions,
+views, triggers, failed integrity and foreign key checks are rejected.
+Compatibility requires the application's table DDL modulo whitespace.
+Every column must have its declared SQLite storage class or permitted NULL.
+Playback timestamps and batch dates use the import range of −2208988800000
+through 253370764799999 UTC milliseconds. Durations use the importer's
+0 through 31536000000 ms. File counts fit nonnegative Int values. Other
+counters fit nonnegative Long values. Batch IDs and fingerprint occurrences
+start at one. Flags are NULL, 0 or 1. Kinds are Music, Podcast or Audiobook.
+Fingerprint, source and preference key must be nonempty.
+
+Activation checks SHA-256, sidecars and the schema and data again, holding
+the staged read transaction while copying. A digest detects changes after
+review and does not authenticate a backup. Only known values are bound
+into the existing tables. The copier compares counts and stored bytes in
+primary-key order, including NULLs. No supplied DDL runs on the live database.
+
+### Writer exclusion and failure boundaries
+
+1. A synchronous SQLDelight transaction on the live driver issues
+   `UPDATE preference SET value=value WHERE 0` before reading the snapshot.
+   This acquires SQLite's writer reservation even under deferred BEGIN.
+   It spans all three tables, recovery publication and live replacement.
+   Busy acquisition aborts. Each driver owns its own transaction, with no
+   suspension or manual nested BEGIN. The live file and SQLite journals
+   stay attached to the original driver.
+2. Copy the live tables into a separate temporary database, verify, commit
+   and close it. Require a standalone file, force the file, atomically rename
+   it, force both directories where supported and reopen to verify. Windows
+   JDK directory channels are unavailable. A failed operation stops replacement.
+   A completed copy may remain even after a later failure.
+3. Replace and verify the live rows inside the original transaction. Before
+   commit an exception rolls back. An ambiguous commit error blocks new writes
+   and library reads until restart. Check the reopened library and retained
+   copies before deciding what to do. After commit, cache invalidation and
+   the recorded outcome survive cancellation. A refresh or cleanup error
+   calls for restart, without repeating the replacement. Language settings
+   remain with the platform.
+4. On startup SQLite recovers its own journals. The app checks published
+   copies using isolated staging. New `restore-work-*` directories use a
+   process lease so cleanup skips active operations. Earlier development
+   builds' unleased `restore-stage-*` files cannot safely be attributed to
+   an abandoned job and are left alone. They can contain private data.
+
+### Retention and deletion
+
+Clearing history removes active events and import batches. It retains
+preferences, external exports and all local recovery files. Settings lists
+verified `before-restore-*.db` files for the active database by date and size.
+Reviewing one on Desktop follows the same confirmation flow. Choose Delete
+this copy and confirm to remove only that file. There is no automatic pruning
+or secure erasure. Copies can take substantial space.
+
+Deletion takes the SQLite writer reservation and rechecks the database-specific
+filename, UUID, location, regular file status, live identity, sidecars, size,
+modification time and digest. Files with sidecars or failed verification
+are left alone. An incomplete list warning means private files may remain,
+including in Android app-private storage. Retry with enough space and access.
+Keep the application directory private. These checks assume trusted local
+filesystem access and a filesystem supporting SQLite locking.
+
+Desktop regression tests use independent writers and forced JVM termination
+before and after commit in DELETE and WAL modes. They also exercise a busy
+commit, injected I/O failures and cancellation. These do not simulate actual
+power loss or exhausting the device's storage.

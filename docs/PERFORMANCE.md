@@ -162,4 +162,5 @@ because lint-gradle was unavailable in the offline cache. Debug and
 instrumentation APKs compiled. No Android device runs, launch timings,
 installation checks or memory profiles were performed for these builds.
 Run release lint and the physical device workflow above, including the
-restore confirmation and previous database path, before distribution.
+Android restore gate and any retained recovery copies. A future Android
+restore build needs real picker and provider testing before enablement.

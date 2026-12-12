@@ -45,7 +45,8 @@ The application currently provides a subset of the full Resonance specification.
 
 - [x] Staged SQLite restore, transactional rollback tests and local recovery.
 - [x] Seven accent previews and language selection on Desktop and Android 13+.
-- [ ] Verify device restore, low storage and forced termination. Add recovery file management.
+- [x] Desktop writer exclusion, process interruption tests and confirmed deletion of individual recovery copies.
+- [ ] Keep Android restore disabled until real SAF, API 26 and current API tests cover permissions, migration, interruption, recovery and restart. Check real storage exhaustion and power loss separately.
 - [x] [Inventory EchoUI dependencies and propose migration stages](ECHOUI_EXTRACTION.md).
 - [ ] Complete Russian localization and accessibility checks. Verify Android
   document providers and performance on low-memory devices.
