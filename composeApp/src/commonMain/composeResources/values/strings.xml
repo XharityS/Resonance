@@ -137,4 +137,9 @@
     <string name="prior_day">Previous day</string>
     <string name="following_day">Next day</string>
     <string name="day_hour">Reported time by hour</string>
+    <string name="peak_hour">Peak hour</string>
+    <string name="single_hour">Hour</string>
+    <string name="short_minutes">%1$s min</string>
+    <string name="chart_peak">Peak · %1$s</string>
+    <string name="streak_today">Current streak</string>
 </resources>

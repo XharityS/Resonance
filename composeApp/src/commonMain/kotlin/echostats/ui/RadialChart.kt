@@ -1,4 +1,6 @@
 package echostats
+import echostats.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -48,10 +50,10 @@ internal fun HourDial(hours: List<Point>, modifier: Modifier) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Txt(if (inspected == null) "Peak hour" else "Hour", 12, color = colors.onStage)
+            Txt(stringResource(if (inspected == null) Res.string.peak_hour else Res.string.single_hour), 12, color = colors.onStage)
             Txt(if (max == 0L && inspected == null) "—" else current.label, 21, numeric = true,
                 weight = FontWeight.Medium, color = colors.signal)
-            Txt("${current.ms / 60_000} min", 12, color = colors.onStage)
+            Txt(stringResource(Res.string.short_minutes, (current.ms / 60_000).toString()), 12, color = colors.onStage)
         }
     }
 }

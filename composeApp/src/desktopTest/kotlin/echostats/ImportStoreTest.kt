@@ -305,6 +305,28 @@ class ImportStoreTest {
         }
     }
 
+    @Test fun calendarInvalidatesOnImportClearAndScopeChange() = runBlocking {
+        temp { root ->
+            val file = root.resolve("extended.json").apply { writeText(fixture("extended.json")) }
+            openDesktopStore(root.resolve("history.db")).use { store ->
+                suspend fun read(zone: TimeZone = TimeZone.UTC, filters: Filters = Filters(), revision: Int = 0) =
+                    store.calendar(filters, zone, revision)
+                assertTrue(read().isEmpty())
+                store.import(desktopImport(listOf(file)))
+                val days = read()
+                assertEquals(3L, days.values.sumOf { it.events })
+                assertSame(days, read())
+                assertNotSame(days, read(revision = 1))
+                val utc = read()
+                assertNotSame(utc, read(TimeZone.of("America/New_York")))
+                assertEquals(1L, read(filters = Filters(type = ContentType.Podcast)).values.sumOf { it.events })
+                assertEquals(days, read())
+                store.clear()
+                assertTrue(read().isEmpty())
+            }
+        }
+    }
+
     @Test fun csvEscapesTextAndGuardsSpreadsheetFormulas() {
         assertEquals("", csvField(null))
         assertEquals("\"a,\"\"b\"\"\nc\"", csvField("a,\"b\"\nc"))

@@ -126,7 +126,7 @@ compose.desktop {
             targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "resonance"
             packageVersion = "$major.$minor.$installerPatch"
-            modules("java.sql", "jdk.unsupported")
+            modules("java.sql", "jdk.unsupported", "jdk.localedata")
             macOS {
                 bundleID = "app.echostats"
                 // jpackage requires a positive major version for a macOS bundle.

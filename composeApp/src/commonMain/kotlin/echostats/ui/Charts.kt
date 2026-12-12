@@ -1,4 +1,6 @@
 package echostats
+import echostats.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.Orientation
@@ -45,7 +47,7 @@ internal fun SeriesChart(
     var selected by remember(grouped, counts) { mutableStateOf<Int?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         val focus = selected?.let(grouped::get)
-        Txt(focus?.let { it.label + " · " + valueLabel(value(it)) } ?: "Peak · ${valueLabel(grouped.maxOf(::value))}",
+        Txt(focus?.let { it.label + " · " + valueLabel(value(it)) } ?: stringResource(Res.string.chart_peak, valueLabel(grouped.maxOf(::value))),
             12, muted = true)
         Row(Modifier.fillMaxWidth().height(if (line) 125.dp else 145.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {

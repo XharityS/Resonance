@@ -122,3 +122,9 @@ layout or GPU rendering, and neither predicts Android device latency.
 For the large run, set the Gradle Test task's java.io.tmpdir to a tmpfs
 directory with at least 1.2 GiB free and maxHeapSize to 1400m. Set
 ECHOSTATS_BENCHMARK_ROWS to 1000000 and use the desktopTest command above.
+
+The unsigned 0.4 development APK built with R8 and resource shrinking was
+1,862,930 bytes. The local packaging run excluded the release lint tasks
+because lint-gradle 31.13.2 was unavailable in the offline cache. Run the
+full release build with lint and test installation, SAF workflows and
+navigation on a device before distribution.

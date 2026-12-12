@@ -107,9 +107,15 @@ internal fun ListeningStage(data: Dashboard, modifier: Modifier, arrival: Float,
                     val value = number(if (arrival >= 1f) amount else (amount * arrival.toDouble()).toLong())
                     Txt(value, if (width > 550.dp && value.length < 8) 78 else if (value.length < 9) 58 else 36,
                         weight = FontWeight.Medium, numeric = true, color = colors.signal)
-                    val unitLabel = if (amount == 1L) units.second.removeSuffix("s") else units.second
+                    val ru = java.util.Locale.getDefault().language == "ru"
+                    val unitLabel = if (ru) when (units.first) {
+                        3_600_000 -> "ч"
+                        60_000 -> "мин"
+                        1000 -> "с"
+                        else -> "мс"
+                    } else if (amount == 1L) units.second.removeSuffix("s") else units.second
                     val minutes = s.ms / 60_000 % 60
-                    Txt(if (units.first == 3_600_000 && minutes > 0) "$unitLabel · $minutes min" else unitLabel,
+                    Txt(if (units.first == 3_600_000 && minutes > 0) "$unitLabel · " + stringResource(Res.string.short_minutes, minutes.toString()) else unitLabel,
                         17, color = colors.onStage)
                     delta(s.ms, prior?.ms)?.let { Txt(it, 13, color = colors.signal) }
                 }
@@ -124,14 +130,14 @@ internal fun ListeningStage(data: Dashboard, modifier: Modifier, arrival: Float,
             } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 headline(Modifier)
                 val peak = s.hours.maxByOrNull { it.ms }
-                if (peak != null && peak.ms > 0) Txt("Peak hour · ${peak.label}", 14, color = colors.signal)
+                if (peak != null && peak.ms > 0) Txt(stringResource(Res.string.peak_hour) + " · ${peak.label}", 14, color = colors.signal)
             }
         }
         Rule(colors.onStage.copy(alpha = .23f))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val entries = listOf("Playback events" to number(s.count), "Qualified streams" to number(s.qualified),
-                (if (daily) stringResource(Res.string.sessions) to number(s.sessionCount) else "Current streak" to "${s.currentStreak} d"), "Artists" to number(s.ranks(Dimension.Artist).size.toLong()),
-                "Tracks" to number(s.ranks(Dimension.Track).size.toLong()), "Albums" to number(s.ranks(Dimension.Album).size.toLong()))
+            val entries = listOf(stringResource(Res.string.chart_playback_events) to number(s.count), stringResource(Res.string.qualified) to number(s.qualified),
+                (if (daily) stringResource(Res.string.sessions) to number(s.sessionCount) else stringResource(Res.string.streak_today) to "${s.currentStreak} d"), stringResource(Res.string.artists) to number(s.ranks(Dimension.Artist).size.toLong()),
+                stringResource(Res.string.tracks) to number(s.ranks(Dimension.Track).size.toLong()), stringResource(Res.string.albums) to number(s.ranks(Dimension.Album).size.toLong()))
             val columns = if (maxWidth >= 735.dp) 6 else if (maxWidth >= 280.dp) 3 else 2
             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 entries.chunked(columns).forEach { group ->

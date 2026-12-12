@@ -137,4 +137,9 @@
     <string name="prior_day">Предыдущий день</string>
     <string name="following_day">Следующий день</string>
     <string name="day_hour">Время по часам</string>
+    <string name="peak_hour">Пик</string>
+    <string name="single_hour">Час</string>
+    <string name="short_minutes">%1$s мин</string>
+    <string name="chart_peak">Пик · %1$s</string>
+    <string name="streak_today">Текущая серия</string>
 </resources>
