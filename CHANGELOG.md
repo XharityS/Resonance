@@ -95,6 +95,8 @@ Dates below reflect repository history, not published release dates. Versions be
 - Initial parser, storage, analytics and synthetic performance tests.
 - Project architecture, design system, analytics, import format and database documentation.
 
+[Unreleased]: https://github.com/XharityS/Resonance/compare/d633d1472d97a8d43deaf8d261d6a6336126b07ed805ebfe5f4e317a1de974e8...main
+[0.4.0]: https://github.com/XharityS/Resonance/compare/c7ad0292...d633d1472d97a8d43deaf8d261d6a6336126b07ed805ebfe5f4e317a1de974e8
 [0.3.0-beta.1]: https://github.com/XharityS/Resonance/compare/25218cab...c7ad0292
 [0.2.0]: https://github.com/XharityS/Resonance/compare/d283a65d...25218cab
 [0.1.2]: https://github.com/XharityS/Resonance/compare/83757d16...d283a65d
