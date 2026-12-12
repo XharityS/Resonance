@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:name="echostats.EchoApplication"
         android:allowBackup="false"
+        android:localeConfig="@xml/locales_config"
         android:icon="@drawable/echostats_icon"
         android:label="Resonance"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">

@@ -42,8 +42,11 @@ private fun databasePath(): Path {
 
 fun main() {
     configureDesktopRuntime()
+    languagePrefs.get("language", "").takeIf { it == "en" || it == "ru" }?.let { java.util.Locale.setDefault(java.util.Locale.forLanguageTag(it)) }
     runDesktop()
 }
+
+private val languagePrefs by lazy { java.util.prefs.Preferences.userRoot().node("app/resonance") }
 
 private fun runDesktop() = application {
     var controller by remember { mutableStateOf<AppController?>(null) }
@@ -88,6 +91,8 @@ private fun runDesktop() = application {
                 }
             } else {
                 val actions = DocumentActions(
+                    language = languagePrefs.get("language", ""),
+                    setLanguage = { languagePrefs.put("language", it) },
                     import = { directory ->
                         val files = chooseImport(window, directory)
                         if (files.isNotEmpty()) current.preview(desktopImport(files))

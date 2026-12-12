@@ -10,6 +10,7 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ### Added
 - Review and restore a SQLite backup in Settings. Resonance validates a staged copy and saves a recovery database before replacing application data in a transaction.
+- Preview seven accent palettes in Appearance. Ocean, Amber, Slate and Teal join the existing presets.
 
 ## [0.4.0] - 2026-12-12
 

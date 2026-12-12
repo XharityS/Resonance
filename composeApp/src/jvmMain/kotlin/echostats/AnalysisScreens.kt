@@ -121,7 +121,7 @@ internal fun TopRanks(title: String, data: Summary, dimension: Dimension, contro
             }
         }
         val rows = data.ranks(dimension).take(limit)
-        if (rows.isEmpty()) Txt("No names available for this selection.", muted = true)
+        if (rows.isEmpty()) Txt(stringResource(Res.string.no_names), muted = true)
         rows.forEachIndexed { index, rank -> RankRow(rank, dimension, controller, position = index + 1, maximum = rows.first().ms) }
     }
 }
@@ -202,7 +202,7 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
         }
         val maximum = library.firstOrNull()?.ms
         if (rows.isEmpty()) {
-            Card(Modifier.fillMaxWidth()) { Txt("No matches for this search.", muted = true) }
+            Card(Modifier.fillMaxWidth()) { Txt(stringResource(Res.string.no_results), muted = true) }
         } else LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).clip(EchoShape.panel).background(Echo.current.surface),
             verticalArrangement = Arrangement.spacedBy(if (prefs.compact) 0.dp else 3.dp),
             contentPadding = PaddingValues(bottom = 8.dp)) {
@@ -284,14 +284,14 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
                     if (entity.dimension == Dimension.Track) {
                         StoredSpotifyButton(entity.key, state.revision, controller)
                     }
-                    EchoButton("Apply to global filters") {
+                    EchoButton(stringResource(Res.string.global_action)) {
                         controller.filters(state.filters.withEntity(entity.dimension, entity.key))
                         controller.back()
                     }
                 }
             }, second = { modifier ->
                 Card(modifier) {
-                    SectionTitle("Daily playback", Res.drawable.lucide_activity)
+                    SectionTitle(stringResource(Res.string.daily_label), Res.drawable.lucide_activity)
                     when (context) {
                         Load.Loading -> Loading()
                         is Load.Failed -> Failure(context.message)
@@ -329,10 +329,10 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
         item {
             if (entity.dimension == Dimension.Track || entity.dimension == Dimension.Device) {
                 Card(Modifier.fillMaxWidth()) {
-                    SectionTitle("Playback behavior", Res.drawable.lucide_sliders_horizontal)
-                    Fact("Skip rate", percent(s.skipRate))
-                    Fact("Shuffle", percent(s.shuffleRate))
-                    Fact("Offline", percent(s.offlineRate))
+                    SectionTitle(stringResource(Res.string.behavior_title), Res.drawable.lucide_sliders_horizontal)
+                    Fact(stringResource(Res.string.skip_label), percent(s.skipRate))
+                    Fact(stringResource(Res.string.shuffle_label), percent(s.shuffleRate))
+                    Fact(stringResource(Res.string.offline_label), percent(s.offlineRate))
                     if (entity.dimension == Dimension.Track) {
                         s.startReasons.take(5).forEach { Txt("Started · ${it.label} · ${number(it.count)}", 12, muted = true) }
                         s.endReasons.take(5).forEach { Txt("Ended · ${it.label} · ${number(it.count)}", 12, muted = true) }
@@ -340,7 +340,7 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
                     Heatmap(s.heat)
                 }
             } else {
-                TopRanks("Top tracks", s, Dimension.Track, controller, Modifier.fillMaxWidth())
+                TopRanks(stringResource(Res.string.top_tracks_label), s, Dimension.Track, controller, Modifier.fillMaxWidth())
             }
         }
         if (entity.dimension == Dimension.Track || entity.dimension == Dimension.Album) item {
@@ -364,18 +364,18 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
             }
         }
         if (entity.dimension == Dimension.Artist) item {
-            TopRanks("Top albums", s, Dimension.Album, controller, Modifier.fillMaxWidth())
+            TopRanks(stringResource(Res.string.top_albums_label), s, Dimension.Album, controller, Modifier.fillMaxWidth())
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                SectionTitle("Recent playback", Res.drawable.lucide_history)
+                SectionTitle(stringResource(Res.string.recent_label), Res.drawable.lucide_history)
                 val page = (history as? Load.Data)?.value
                 page?.forEach { event ->
                     ActionRow(event.title ?: "—", "${stamp(event.timestamp, prefs)} · ${duration(event.playedMs)}") {
                         controller.calendarDay(event.date(prefs.timeZone))
                     }
                 }
-                EchoButton("Open filtered history") {
+                EchoButton(stringResource(Res.string.history_action)) {
                     controller.filters(state.filters.withEntity(entity.dimension, entity.key))
                     controller.navigate(Screen.History)
                 }
@@ -404,7 +404,7 @@ private fun Activity(s: Summary, wide: Boolean) {
     var counts by remember { mutableStateOf(false) }
     val format: (Long) -> String = if (counts) ::number else ::duration
     Card(Modifier.fillMaxWidth()) {
-        SectionTitle("Listening activity", Res.drawable.lucide_audio_waveform)
+        SectionTitle(stringResource(Res.string.activity_label), Res.drawable.lucide_audio_waveform)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EchoMenu(grain.label, Granularity.entries, Granularity::label, shape = EchoShape.segment(0, 1)) { grain = it }
             EchoButton(if (counts) "Events" else "Listening time", shape = EchoShape.segment(1, 1)) { counts = !counts }
@@ -414,7 +414,7 @@ private fun Activity(s: Summary, wide: Boolean) {
     }
     Bento(wide, first = { modifier ->
         Card(modifier) {
-            SectionTitle("Time of day", Res.drawable.lucide_clock_3)
+            SectionTitle(stringResource(Res.string.hour_label), Res.drawable.lucide_clock_3)
             SeriesChart(s.hours, counts, valueLabel = format)
             val band = remember(s.hours, counts) { halfMassBand(s.hours.map { if (counts) it.count else it.ms }) }
             if (band != null) {
@@ -428,12 +428,12 @@ private fun Activity(s: Summary, wide: Boolean) {
         }
     }, second = { modifier ->
         Card(modifier) {
-            SectionTitle("Day of week", Res.drawable.lucide_calendar_days)
+            SectionTitle(stringResource(Res.string.weekday_label), Res.drawable.lucide_calendar_days)
             SeriesChart(s.weekdays, counts, valueLabel = format)
         }
     })
     Card(Modifier.fillMaxWidth()) {
-        SectionTitle("Weekly rhythm", Res.drawable.lucide_activity)
+        SectionTitle(stringResource(Res.string.overview_rhythm), Res.drawable.lucide_activity)
         Heatmap(s.heat)
     }
 }
@@ -522,7 +522,7 @@ private fun Discoveries(s: Summary, prefs: Preferences, controller: AppControlle
     var page by remember(selected) { mutableStateOf(0) }
     Bento(wide, .72f, first = { space ->
         Card(space, hero = true) {
-            SectionTitle("First recorded listens", Res.drawable.lucide_compass)
+            SectionTitle(stringResource(Res.string.recorded_label), Res.drawable.lucide_compass)
             Stat("${kind.name}s first heard", number(selected.size.toLong()))
             Segments(listOf(Dimension.Artist, Dimension.Track, Dimension.Album), kind, { it.name }) { kind = it }
             Txt("First dates are checked against all imported history.", 13, muted = true)
@@ -535,8 +535,8 @@ private fun Discoveries(s: Summary, prefs: Preferences, controller: AppControlle
                 ActionRow(d.name, stamp(d.first, prefs)) { controller.details(Entity(d.dimension, d.key, d.name)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
-                EchoButton("Next", trailingIcon = Res.drawable.lucide_chevron_right, enabled = (page + 1) * 20 < selected.size) { page++ }
+                EchoButton(stringResource(Res.string.history_previous), icon = Res.drawable.lucide_chevron_left, enabled = page > 0) { page-- }
+                EchoButton(stringResource(Res.string.history_next), trailingIcon = Res.drawable.lucide_chevron_right, enabled = (page + 1) * 20 < selected.size) { page++ }
             }
         }
     })
@@ -547,16 +547,16 @@ private fun Sessions(s: Summary, state: AppState, controller: AppController, wid
     var selected by remember { mutableStateOf<Session?>(null) }
     Bento(wide, .72f, first = { space ->
         Card(space, hero = true) {
-            SectionTitle("Session summary", Res.drawable.lucide_clock_3)
-            Stat("Listening sessions", number(s.sessionCount))
-            Fact("Average span", s.averageSession?.let(::duration) ?: "—")
-            Fact("Longest session", s.longestSession?.span?.let(::duration) ?: "—")
+            SectionTitle(stringResource(Res.string.session_title), Res.drawable.lucide_clock_3)
+            Stat(stringResource(Res.string.session_total), number(s.sessionCount))
+            Fact(stringResource(Res.string.session_average), s.averageSession?.let(::duration) ?: "—")
+            Fact(stringResource(Res.string.session_long), s.longestSession?.span?.let(::duration) ?: "—")
             Txt("A gap of ${state.preferences.gapMinutes} min starts a new session. Start times are estimated from playback duration.",
                 13, muted = true)
         }
     }, second = { space ->
         Card(space) {
-            SectionTitle("Recent sessions", Res.drawable.lucide_history)
+            SectionTitle(stringResource(Res.string.session_recent), Res.drawable.lucide_history)
             s.recentSessions.forEach { session ->
                 ActionRow(stamp(session.start, state.preferences), "${duration(session.ms)} listened · ${session.count} events") {
                     selected = session
@@ -567,13 +567,13 @@ private fun Sessions(s: Summary, state: AppState, controller: AppController, wid
     selected?.let { session ->
         val filters = state.query().let { it.copy(from = maxOf(it.from, session.start), until = minOf(it.until, session.end + 1)) }
         val playback = loadData(filters, state.revision) { controller.history(filters, true, 0) }
-        EchoDialog("Session details", { selected = null }) {
+        EchoDialog(stringResource(Res.string.session_detail), { selected = null }) {
             Txt("Approximate start · ${stamp(session.start, state.preferences)}")
             Txt("Ended · ${stamp(session.end, state.preferences)}")
             Txt("${duration(session.span)} span · ${duration(session.ms)} played · ${session.tracks} tracks · ${session.artists} artists")
             if (session.span > 0) Meter(session.coveredMs.toFloat() / session.span)
-            Fact("Estimated time with playback", duration(session.coveredMs))
-            Fact("Inactive time within session", duration(session.span - session.coveredMs))
+            Fact(stringResource(Res.string.session_coverage), duration(session.coveredMs))
+            Fact(stringResource(Res.string.session_idle), duration(session.span - session.coveredMs))
             Txt("Simultaneous playback counts once in covered time. Played time adds the durations reported by all devices.", 13, muted = true)
             Txt(listOfNotNull(session.mainArtist, session.devices.joinToString(", ").ifBlank { null }).joinToString(" · "), muted = true)
             (playback as? Load.Data)?.value?.events?.take(80)?.forEach { event ->
@@ -594,8 +594,8 @@ private fun Devices(s: Summary, controller: AppController, wide: Boolean) {
     }, second = { space ->
         Card(space, hero = true) {
             SectionTitle(stringResource(Res.string.chart_playback_behavior), Res.drawable.lucide_sliders_horizontal)
-            Fact("Offline", percent(s.offlineRate))
-            Fact("Shuffle", percent(s.shuffleRate))
+            Fact(stringResource(Res.string.offline_label), percent(s.offlineRate))
+            Fact(stringResource(Res.string.shuffle_label), percent(s.shuffleRate))
             Fact("Skipped", percent(s.skipRate))
         }
     })

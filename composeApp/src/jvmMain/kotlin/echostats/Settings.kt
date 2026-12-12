@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import echostats.resources.*
@@ -20,36 +21,49 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Card(Modifier.fillMaxWidth()) {
-                SectionTitle("Appearance", Res.drawable.lucide_sliders_horizontal)
+                SectionTitle(stringResource(Res.string.appearance_heading), Res.drawable.lucide_sliders_horizontal)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val inline = maxWidth >= 410.dp
-                    FilterRow("Theme") {
-                        if (inline) Segments(ThemeMode.entries, p.theme, { it.name }) { controller.preferences(p.copy(theme = it)) }
-                        else EchoMenu(p.theme.name, ThemeMode.entries, { it.name }) { controller.preferences(p.copy(theme = it)) }
+                    val modes = listOf(Res.string.theme_auto, Res.string.theme_day, Res.string.theme_night).map { stringResource(it) }
+                    FilterRow(stringResource(Res.string.theme_setting)) {
+                        if (inline) Segments(ThemeMode.entries, p.theme, { modes[it.ordinal] }) { controller.preferences(p.copy(theme = it)) }
+                        else EchoMenu(modes[p.theme.ordinal], ThemeMode.entries, { modes[it.ordinal] }) { controller.preferences(p.copy(theme = it)) }
                     }
                 }
-                FilterRow("Accent color") { EchoMenu(p.accent.name, Accent.entries, { it.name }) { controller.preferences(p.copy(accent = it)) } }
-                FilterRow("Animations") { EchoSwitch("Animations", p.animate) { controller.preferences(p.copy(animate = it)) } }
-                FilterRow("Compact layout") { EchoSwitch("Compact layout", p.compact) { controller.preferences(p.copy(compact = it)) } }
-                if (showSidebar) FilterRow("Collapse sidebar") { EchoSwitch("Collapse sidebar", p.collapsed) { controller.preferences(p.copy(collapsed = it)) } }
+                Txt(stringResource(Res.string.accent_setting), muted = true)
+                AccentPreview(Echo.current.background.luminance() < .5f, p.accent) { controller.preferences(p.copy(accent = it)) }
+                actions.language?.let { initial ->
+                    val languages = mapOf("" to stringResource(Res.string.theme_auto), "en" to "English", "ru" to "Русский")
+                    var selected by remember(initial) { mutableStateOf(initial) }
+                    FilterRow(stringResource(Res.string.language_setting)) {
+                        EchoMenu(languages[selected] ?: selected, languages.keys.toList(), languages::getValue) {
+                            actions.setLanguage(it)
+                            selected = it
+                        }
+                    }
+                    if (selected != initial) Txt(stringResource(Res.string.language_notice), 12, muted = true)
+                }
+                FilterRow(stringResource(Res.string.animate_setting)) { EchoSwitch(stringResource(Res.string.animate_setting), p.animate) { controller.preferences(p.copy(animate = it)) } }
+                FilterRow(stringResource(Res.string.compact_setting)) { EchoSwitch(stringResource(Res.string.compact_setting), p.compact) { controller.preferences(p.copy(compact = it)) } }
+                if (showSidebar) FilterRow(stringResource(Res.string.collapse_setting)) { EchoSwitch(stringResource(Res.string.collapse_setting), p.collapsed) { controller.preferences(p.copy(collapsed = it)) } }
             }
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                SectionTitle("Analytics", Res.drawable.lucide_activity)
+                SectionTitle(stringResource(Res.string.analytics_title), Res.drawable.lucide_activity)
                 val zones = remember { listOf("System", "UTC") + (TimeZone.availableZoneIds - "UTC").sorted() }
-                FilterRow("Time zone") { EchoMenu(p.zone, zones, { it }) { controller.preferences(p.copy(zone = it)) } }
-                FilterRow("Session inactivity") {
+                FilterRow(stringResource(Res.string.zone_setting)) { EchoMenu(p.zone, zones, { it }) { controller.preferences(p.copy(zone = it)) } }
+                FilterRow(stringResource(Res.string.gap_setting)) {
                     EchoMenu("${p.gapMinutes} min", listOf(5L, 10L, 15L, 30L, 45L, 60L, 90L, 120L), { "$it min" }) {
                         controller.preferences(p.copy(gapMinutes = it))
                     }
                 }
-                FilterRow("Default minimum duration") {
+                FilterRow(stringResource(Res.string.minimum_setting)) {
                     EchoMenu("${p.minimumMs / 1000} s", listOf(0L, 1L, 10L, 30L, 60L), { "$it s" }) {
                         controller.preferences(p.copy(minimumMs = it * 1000))
                     }
                 }
-                FilterRow("Default period") {
+                FilterRow(stringResource(Res.string.period_setting)) {
                     EchoMenu(periodLabels.getValue(p.defaultPeriod), periodLabels.keys.toList(), periodLabels::getValue) {
                         controller.preferences(p.copy(defaultPeriod = it))
                     }
@@ -58,9 +72,9 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                SectionTitle("Data", Res.drawable.lucide_folder_open)
+                SectionTitle(stringResource(Res.string.data_title), Res.drawable.lucide_folder_open)
                 Txt("${library?.let { number(it.count) } ?: "—"} playback events in the local database.", muted = true)
-                FilterRow("Spotify history") { EchoButton("Import", onClick = controller::showImport) }
+                FilterRow(stringResource(Res.string.history_source)) { EchoButton(stringResource(Res.string.import_action), onClick = controller::showImport) }
                 var inspect by remember { mutableStateOf(false) }
                 EchoButton(stringResource(Res.string.quality), selected = inspect) { inspect = !inspect }
                 if (inspect) when (val coverage = loadData(state.revision) { controller.coverage() }) {
@@ -78,23 +92,23 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
                         }
                     }
                 }
-                FilterRow("Export the complete history") {
-                    EchoButton("Save JSON") { actions.export(Filters(), false) }
+                FilterRow(stringResource(Res.string.export_all)) {
+                    EchoButton(stringResource(Res.string.save_json)) { actions.export(Filters(), false) }
                 }
                 EchoButton(stringResource(Res.string.restore_title), onClick = actions.restore)
                 state.recovery?.let { path ->
                     EchoButton(stringResource(Res.string.recovery_review)) { controller.inspectBackup { java.nio.file.Files.newInputStream(path) } }
                 }
                 actions.backup?.let { backup ->
-                    FilterRow("Back up the application’s SQLite database") { EchoButton("Save backup", onClick = backup) }
+                    FilterRow(stringResource(Res.string.backup_setting)) { EchoButton(stringResource(Res.string.save_copy), onClick = backup) }
                 }
-                FilterRow("Refresh analytics") { EchoButton("Recalculate", onClick = controller::recalculate) }
-                FilterRow("Permanently remove listening history") {
-                    EchoButton("Clear history", enabled = (library?.count ?: 0L) > 0) { confirm = true }
+                FilterRow(stringResource(Res.string.refresh_setting)) { EchoButton(stringResource(Res.string.recalculate_action), onClick = controller::recalculate) }
+                FilterRow(stringResource(Res.string.delete_setting)) {
+                    EchoButton(stringResource(Res.string.delete_action), enabled = (library?.count ?: 0L) > 0) { confirm = true }
                 }
                 val batches = library?.batches.orEmpty()
                 if (batches.isNotEmpty()) {
-                    Txt("Recent imports", 16, weight = FontWeight.SemiBold)
+                    Txt(stringResource(Res.string.recent_imports), 16, weight = FontWeight.SemiBold)
                     batches.take(20).forEach {
                         Txt("${stamp(it.imported_at, p)} · ${number(it.added)} new / ${number(it.records)} read", muted = true)
                         Txt(stringResource(Res.string.quality_batch, number(it.files), number(it.invalid), number(it.malformed_files)), 12, muted = true)
@@ -104,18 +118,18 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         }
         item {
             Card(Modifier.fillMaxWidth()) {
-                SectionTitle("Privacy", Res.drawable.lucide_settings)
-                Txt("Imported records stay in your local database. No account, telemetry, or metadata service is required.")
+                SectionTitle(stringResource(Res.string.privacy_title), Res.drawable.lucide_settings)
+                Txt(stringResource(Res.string.privacy_note))
                 Txt("Resonance $APP_VERSION", 17, weight = FontWeight.SemiBold)
-                EchoButton("Repository and documentation") { actions.openLink("https://github.com/XharityS/Resonance") }
+                EchoButton(stringResource(Res.string.repo_link)) { actions.openLink("https://github.com/XharityS/Resonance") }
             }
         }
     }
-    if (confirm) EchoDialog("Clear listening history?", { confirm = false }, 250) {
-        Txt("This permanently removes imported events and import history from this database.")
+    if (confirm) EchoDialog(stringResource(Res.string.clear_question), { confirm = false }, 250) {
+        Txt(stringResource(Res.string.clear_note))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EchoButton("Clear all history", primary = true) { confirm = false; controller.clear() }
-            EchoButton("Cancel") { confirm = false }
+            EchoButton(stringResource(Res.string.clear_action), primary = true) { confirm = false; controller.clear() }
+            EchoButton(stringResource(Res.string.abort_action)) { confirm = false }
         }
     }
 }

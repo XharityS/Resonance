@@ -22,6 +22,8 @@ internal data class DocumentActions(
     val export: (Filters, Boolean) -> Unit,
     val backup: (() -> Unit)?,
     val restore: () -> Unit,
+    val language: String?,
+    val setLanguage: (String) -> Unit,
     val openLink: (String) -> Unit
 )
 

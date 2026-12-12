@@ -130,9 +130,9 @@ internal fun FiltersDialog(current: Filters, countries: List<String>, close: () 
         FilterRow("Country") {
             EchoMenu(filters.country ?: "Any", listOf(null) + countries, { it ?: "Any" }) { filters = filters.copy(country = it) }
         }
-        FilterRow("Shuffle") { FlagMenu(filters.shuffle) { filters = filters.copy(shuffle = it) } }
+        FilterRow(stringResource(Res.string.shuffle_label)) { FlagMenu(filters.shuffle) { filters = filters.copy(shuffle = it) } }
         FilterRow("Skipped") { FlagMenu(filters.skipped) { filters = filters.copy(skipped = it) } }
-        FilterRow("Offline") { FlagMenu(filters.offline) { filters = filters.copy(offline = it) } }
+        FilterRow(stringResource(Res.string.offline_label)) { FlagMenu(filters.offline) { filters = filters.copy(offline = it) } }
         FilterRow("Incognito") { FlagMenu(filters.incognito) { filters = filters.copy(incognito = it) } }
         if (filters.artist != null || filters.track != null || filters.album != null || filters.device != null) {
             EchoButton("Remove catalog and device filters") {

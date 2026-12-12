@@ -84,6 +84,10 @@ class MainActivity : ComponentActivity() {
             { saveBackup.launch("resonance-backup.db") }
         } else null
         val actions = DocumentActions(
+            language = if (Build.VERSION.SDK_INT >= 33) getSystemService(android.app.LocaleManager::class.java).applicationLocales.toLanguageTags() else null,
+            setLanguage = { tag ->
+                if (Build.VERSION.SDK_INT >= 33) getSystemService(android.app.LocaleManager::class.java).applicationLocales = android.os.LocaleList.forLanguageTags(tag)
+            },
             import = { directory ->
                 if (directory) pickFolder.launch(null) else pickDocuments.launch(arrayOf("*/*"))
             },

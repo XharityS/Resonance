@@ -61,8 +61,8 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
             EchoField(search, stringResource(Res.string.search), Modifier.fillMaxWidth(), icon = Res.drawable.lucide_search) { search = it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 EchoButton(if (oldest) "Oldest first" else "Newest first", shape = EchoShape.segment(0, 1)) { oldest = !oldest }
-                if (allowColumns) EchoButton("Columns", shape = EchoShape.segment(1, 2)) { editColumns = true }
-                EchoButton("Export filtered JSON", shape = EchoShape.segment(1, 1), icon = Res.drawable.lucide_download, enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
+                if (allowColumns) EchoButton(stringResource(Res.string.history_columns), shape = EchoShape.segment(1, 2)) { editColumns = true }
+                EchoButton(stringResource(Res.string.history_json), shape = EchoShape.segment(1, 1), icon = Res.drawable.lucide_download, enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
                     export(filters, false)
                 }
                 EchoButton(stringResource(Res.string.csv_export), icon = Res.drawable.lucide_download,
@@ -98,9 +98,9 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
                     }
                     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EchoButton("Previous", icon = Res.drawable.lucide_chevron_left, iconOnly = compact, enabled = page > 0) { page-- }
+                        EchoButton(stringResource(Res.string.history_previous), icon = Res.drawable.lucide_chevron_left, iconOnly = compact, enabled = page > 0) { page-- }
                         Txt("Page ${page + 1} of ${((data.total + 79) / 80).coerceAtLeast(1)}", 12, muted = true)
-                        EchoButton("Next", icon = Res.drawable.lucide_chevron_right, iconOnly = compact, enabled = (page + 1) * 80L < data.total) { page++ }
+                        EchoButton(stringResource(Res.string.history_next), icon = Res.drawable.lucide_chevron_right, iconOnly = compact, enabled = (page + 1) * 80L < data.total) { page++ }
                     }
                 }
             }

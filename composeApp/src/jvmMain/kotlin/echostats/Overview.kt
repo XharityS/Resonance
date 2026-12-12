@@ -26,17 +26,17 @@ internal fun Overview(data: Dashboard, controller: AppController) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             val rhythm: @Composable (Modifier) -> Unit = { modifier ->
                 Card(modifier) {
-                    SectionTitle("Weekly rhythm", Res.drawable.lucide_activity)
+                    SectionTitle(stringResource(Res.string.overview_rhythm), Res.drawable.lucide_activity)
                     Heatmap(s.heat)
                     s.timeline.maxByOrNull { it.ms }?.let {
-                        Txt("Most active day", 13, muted = true)
+                        Txt(stringResource(Res.string.overview_busiest), 13, muted = true)
                         Txt("${it.label} · ${duration(it.ms)}", 17, weight = FontWeight.Medium)
                     }
                 }
             }
             val timeline: @Composable (Modifier) -> Unit = { modifier ->
                 Card(modifier) {
-                    SectionTitle("Listening over time", Res.drawable.lucide_audio_waveform)
+                    SectionTitle(stringResource(Res.string.overview_series), Res.drawable.lucide_audio_waveform)
                     SeriesChart(s.timeline, counts = false, line = true, valueLabel = ::duration)
                 }
             }
@@ -58,22 +58,22 @@ internal fun Overview(data: Dashboard, controller: AppController) {
                     TopRanks("Top ${kind.name.lowercase()}s", s, kind, controller, Modifier.weight(1f), limit = if (panoramic) 8 else 4)
                 }
             } else {
-                Bento(paired, first = { TopRanks("Top artists", s, Dimension.Artist, controller, it) },
-                    second = { TopRanks("Top tracks", s, Dimension.Track, controller, it) })
-                TopRanks("Top albums", s, Dimension.Album, controller, Modifier.fillMaxWidth())
+                Bento(paired, first = { TopRanks(stringResource(Res.string.top_artists_label), s, Dimension.Artist, controller, it) },
+                    second = { TopRanks(stringResource(Res.string.top_tracks_label), s, Dimension.Track, controller, it) })
+                TopRanks(stringResource(Res.string.top_albums_label), s, Dimension.Album, controller, Modifier.fillMaxWidth())
             }
             Bento(paired, first = { modifier ->
                 Card(modifier) {
-                    SectionTitle("Listening habits", Res.drawable.lucide_clock_3)
+                    SectionTitle(stringResource(Res.string.habits_title), Res.drawable.lucide_clock_3)
                     Fact("Average per active day", duration(s.ms / s.timeline.size.coerceAtLeast(1)))
                     Fact("Average session span", s.averageSession?.let(::duration) ?: "—")
-                    Fact("Skip rate", percent(s.skipRate))
+                    Fact(stringResource(Res.string.skip_label), percent(s.skipRate))
                     Fact("Longest streak", "${s.streak} days")
                     EchoButton("Listening patterns", trailingIcon = Res.drawable.lucide_chevron_right) { controller.navigate(Screen.Patterns) }
                 }
             }, second = { modifier ->
                 Card(modifier) {
-                    SectionTitle("First recorded listens", Res.drawable.lucide_compass)
+                    SectionTitle(stringResource(Res.string.recorded_label), Res.drawable.lucide_compass)
                     val first = remember(s) { s.discoveries.filter { it.dimension == Dimension.Artist }.sortedByDescending { it.first } }
                     Stat("Artists first heard in this selection", number(first.size.toLong()))
                     first.take(3).forEach { Txt(it.name, lines = 1) }
