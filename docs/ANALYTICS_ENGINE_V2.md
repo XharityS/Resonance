@@ -145,3 +145,13 @@ the share distance is undefined and no signed bars are drawn. Absolute changes
 in playback duration have their own ranking. Patterns orders the five highlighted
 windows per category by start date. Their bars denote calendar span within that
 category, including any intervening inactive days.
+
+## Entity context
+
+Time shares divide reported duration by all selected duration in the same
+bucket. Event shares use counts. The chart groups consecutive recorded dates
+in the selection into up to 120 buckets before dividing. A date observed
+elsewhere but missing for the entity contributes zero. Zero-duration buckets
+are omitted in time-share mode. The track run is the longest adjacent sequence
+in the parent selection, before restricting to the track. Only existing
+highlighted phases and supported transitions are shown.

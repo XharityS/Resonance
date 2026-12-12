@@ -1,6 +1,6 @@
 # Resonance
 
-**0.3.0-beta.1 is the first EchoUI 2.0 beta on Desktop and Android.**
+**Desktop and Android · 0.4 development branch**
 
 Resonance is a local music analytics application for Spotify listening history. Import an export, explore listening time and patterns, and compare any two date ranges. The application stores history in SQLite on your device.
 
@@ -13,6 +13,16 @@ The gallery was captured in the running app with a fictional listening history c
 [![Dark overview with listening time, weekly rhythm, daily activity and rankings](docs/images/overview-dark.png)](docs/images/overview-dark.png)
 
 [View the compact desktop overview](docs/images/overview-compact.png)
+
+**Calendar and daily details**
+
+[![Annual heatmap with a selected October day, hourly dial and artist rankings](docs/images/calendar-day.png)](docs/images/calendar-day.png)
+
+[View the compact desktop month grid](docs/images/calendar-compact.png)
+
+| Artist details | Track details |
+| --- | --- |
+| [![Artist activity, time share and highlighted phase](docs/images/artist.png)](docs/images/artist.png) | [![Track activity, consecutive plays and playback behavior](docs/images/track.png)](docs/images/track.png) |
 
 | Listening patterns | Listening journey |
 | --- | --- |
@@ -81,11 +91,22 @@ The tests cover activity recreation, ZIP and JSON ingestion, deduplication, pers
 2. Open **Import history** in Resonance. Select the delivered ZIP, JSON files or a directory with exported files.
 3. Review the date range and record counts, then import. Reimporting the same export preserves the original event count.
 
-Standard Streaming History JSON with `endTime`, `trackName`, `artistName` and `msPlayed` is also supported. History export in Settings or History produces normalized JSON for external analysis. SQLite backup in Settings preserves the application database, including preferences.
+Standard Streaming History JSON with `endTime`, `trackName`, `artistName` and `msPlayed` is also supported. History exports the current selection as JSON or [UTF-8 CSV](docs/IMPORT_FORMATS.md#filtered-history-csv). Settings exports the full history as JSON. SQLite backup in Settings preserves the application database, including preferences.
 
 Use **Open in Spotify** in track details or a History event. Track rankings and the track catalog offer an external-link button. The action appears for saved tracks, episodes and audiobook chapters with a valid Spotify URI. Resonance tries the installed app first and falls back to open.spotify.com. Existing imports work as soon as the action is available.
 
 ## Explore your data
+
+Resonance supports Spotify history only. Open **Calendar** to browse the year
+or a month in compact windows. Switch between duration, events, qualified
+streams and distinct artists or tracks. Select a date to inspect reported
+time, hourly activity and rankings. Opening History or Sessions from the day
+applies a global date filter. Choose All time to expand it again.
+
+Artist, track and album details compare listening with the selected history.
+Use the chart menu for duration, events or share of time. In Settings, open
+Library coverage to check metadata, valid Spotify links and known playback flags.
+SQLite restore is still pending.
 
 - Overview with listening time, event counts, artist, track and album rankings, and weekday/hour activity.
 - Searchable catalogs, metadata detail pages and a paged playback history with configurable columns.

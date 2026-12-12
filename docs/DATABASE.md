@@ -18,3 +18,11 @@ ECHOSTATS_BENCHMARK_ROWS=100000 ./gradlew :composeApp:desktopTest --tests 'echos
 ```
 
 Supported sizes are 10,000 (default), 100,000, 500,000 and 1,000,000. The test validates counts and time and records timings for import, analytics and the last History page. The Gradle HTML test report includes timings for the test machine.
+
+## Resonance compatibility
+
+The rename requires no schema migration. The Android application ID and
+macOS bundle ID stay stable. Desktop uses the original database in place if
+the Resonance path does not exist. The new JVM path override takes precedence
+over the original one. SQLite backup export is unchanged. An in-app restore
+workflow with schema validation, rollback and WAL handling is still pending.

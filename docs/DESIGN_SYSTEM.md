@@ -54,5 +54,13 @@ absolute magnitude. Keep signed values and units visible alongside the chart.
 
 Journey draws a page of at most eight periods. Tap a band or use the four
 navigation controls. The underline, dates and numerical legend follow selection.
-Artist colors are local to the page. Uncolored gaps between periods carry no
+Artist colors use ID hashes with deterministic collision resolution within the page. A different collision set can change a color. Uncolored gaps between periods carry no
 estimate. No line connects samples across a gap.
+
+## Calendar layout
+
+The annual view uses Monday-first week columns at 810 dp of available card
+width. Below that threshold, seven columns show the selected month with
+numbered dates. Both views use the same annual maximum for the active metric.
+A border marks selection. Hover and date navigation expose the exact value.
+The weekly rhythm heatmap retains its independent fixed-size cells.

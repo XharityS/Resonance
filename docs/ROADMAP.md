@@ -12,9 +12,9 @@ The first release covers the local desktop workflow from Spotify import through 
 - [ ] Verify the redesigned shell on Niri with hardware rendering and complete keyboard and screen-reader testing for charts.
 - [ ] Expand Wayland checks to additional compositor configurations and hardware GPU drivers.
 - [ ] Complete Compose Resources localization of analytical screens, dialogs and settings. Add plural resources and explicit language selection.
-- [ ] Database restore interface, user-selected event export, and richer history sorting and contextual actions.
-- [ ] Calendar and seasonal visualizations, additional chart types and keyboard chart navigation, and a complete EchoUI component library.
-- [ ] Full discovery return/retention breakdowns, richer session navigation, track-specific consecutive repeats, and expanded comparisons.
+- [ ] Validated database restore with recovery, and richer history sorting and contextual actions.
+- [ ] Seasonal visualizations, additional chart types and keyboard chart navigation, and a complete EchoUI component library.
+- [ ] Full discovery return/retention breakdowns, richer session navigation, and expanded comparisons.
 - [ ] Listening journey report export, and complete animation and accessibility audits.
 - [ ] Optional metadata retrieval with a transparent network policy, request limits, and caching.
 - [ ] Replace the in-memory fingerprint occurrence map with SQLite staging for especially large imports, cache heavy summaries, and evaluate keyset pagination for arbitrary filters. Measure additional datasets and aspect ratios before claiming performance guarantees.
@@ -34,3 +34,16 @@ The application currently provides a subset of the full Resonance specification.
 - [x] Add selectable period bands, artist shares, signed comparisons and dated interest windows.
 - [ ] Verify keyboard and screen reader behavior, finish Russian copy and check long labels on physical Android hardware.
 - [ ] Check Windows and macOS rendering and profile scrolling with multi-year imports before release.
+
+### 0.4 development branch
+
+- [x] Local listening calendar, daily dashboard and date navigation.
+- [x] Entity shares, contextual track runs and Journey page jumps.
+- [x] Filtered CSV and library coverage checks.
+- [ ] Validate backup restoration and rollback before exposing a replace action.
+- [ ] Complete Russian localization and accessibility checks. Verify Android
+  document providers and performance on low-memory devices.
+- [ ] Refine cross-page color collisions, wide Journey layout and entity ranking controls.
+- [ ] Evaluate a self-contained offline report after core workflows are verified.
+
+The pre-1.0 product scope is Spotify listening history only.

@@ -106,3 +106,19 @@ A local JDK 21 run of `PhaseTwoTest.periodBenchmark` with
 after the smaller cases. The process high-water mark was 176,772 KiB.
 This single run checks the period detector only. It excludes import, rendering
 and Android and does not establish a speedup.
+
+## 0.4 calendar measurements
+
+The synthetic PerformanceTest above also prints a Calendar line. On this Linux
+JDK 21 VM, a single run with 1,000,000 events took 3,682 ms to read and group
+the calendar, then 0.46 ms for a median cached lookup. The benchmark used a
+1,400 MiB test heap and a tmpfs temporary directory. The store had already
+read the summary, so the first calendar query may benefit from OS caches.
+The 10,000-event default run took 67 ms and 0.28 ms respectively. The worker
+keeps distinct ID sets for one day plus one record per observed date.
+An annual grid uses at most 54 weeks. Neither measurement includes Compose
+layout or GPU rendering, and neither predicts Android device latency.
+
+For the large run, set the Gradle Test task's java.io.tmpdir to a tmpfs
+directory with at least 1.2 GiB free and maxHeapSize to 1400m. Set
+ECHOSTATS_BENCHMARK_ROWS to 1000000 and use the desktopTest command above.

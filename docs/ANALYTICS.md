@@ -29,3 +29,13 @@ Listening journey and Compare add artist-share turnover, effective artist counts
 Listening patterns also compares observed artist-to-artist transition rates with each destination’s overall frequency, using a bounded sample of eligible within-session transitions. [Definitions and limitations](ANALYTICS_ENGINE_V2.md#recurring-artist-transitions)
 
 Activity also reports the shortest circular band containing at least half of events or reported listening time by local end hour. [Daily concentration](ANALYTICS_ENGINE_V2.md#daily-concentration)
+
+## Calendar
+
+Each event belongs to the local date of the recorded timestamp. Its entire
+reported duration is counted there, even across midnight. A qualified stream
+uses the shared threshold of 30,000 ms. Distinct artist and track counts use
+observed IDs. A day without identifiable IDs has unknown diversity. The first
+and last matching dates bound the visible evidence. Gaps do not establish
+that no music was played. Day-level sessions are reconstructed within that
+selection, so a session crossing midnight may appear in both day views.
