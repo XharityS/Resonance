@@ -11,8 +11,8 @@ The first release covers the local desktop workflow from Spotify import through 
 - [x] EchoUI 2.0 shared shell, responsive Overview, chart scales, ranked catalogs and grouped settings.
 - [ ] Verify the redesigned shell on Niri with hardware rendering and complete keyboard and screen-reader testing for charts.
 - [ ] Expand Wayland checks to additional compositor configurations and hardware GPU drivers.
-- [ ] Complete Compose Resources localization of analytical screens, dialogs and settings. Add plural resources and explicit language selection.
-- [ ] Validated database restore with recovery, and richer history sorting and contextual actions.
+- [ ] Complete Compose Resources localization of analytical screens, dialogs and settings. Add plural resources and test older Android locales.
+- [ ] Richer history sorting and contextual actions.
 - [ ] Seasonal visualizations, additional chart types and keyboard chart navigation, and a complete EchoUI component library.
 - [ ] Full discovery return/retention breakdowns, richer session navigation, and expanded comparisons.
 - [ ] Listening journey report export, and complete animation and accessibility audits.
@@ -43,10 +43,14 @@ The application currently provides a subset of the full Resonance specification.
 
 ### 0.4.1 — next development milestone
 
-- [ ] Validate backup restoration and rollback before exposing a replace action.
+- [x] Staged SQLite restore, transactional rollback tests and local recovery.
+- [x] Seven accent previews and language selection on Desktop and Android 13+.
+- [ ] Verify device restore, low storage and forced termination. Add recovery file management.
+- [x] [Inventory EchoUI dependencies and propose migration stages](ECHOUI_EXTRACTION.md).
 - [ ] Complete Russian localization and accessibility checks. Verify Android
   document providers and performance on low-memory devices.
-- [ ] Refine cross-page color collisions, wide Journey layout and entity ranking controls.
+- [x] Stable Journey slots per selection, year/date jumps, wide layout and catalog stream sorting.
+- [ ] Expand ranking controls inside entity details and verify very long histories with assistive technology.
 - [ ] Evaluate a self-contained offline report after core workflows are verified.
 
 The pre-1.0 product scope is Spotify listening history only.

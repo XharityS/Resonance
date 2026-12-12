@@ -128,3 +128,38 @@ The unsigned 0.4 development APK built with R8 and resource shrinking was
 because lint-gradle 31.13.2 was unavailable in the offline cache. Run the
 full release build with lint and test installation, SAF workflows and
 navigation on a device before distribution.
+
+## 0.4.1 development measurements
+
+One Linux JDK 21 run of PerformanceTest at 926e95b used the 1400 MiB
+test heap and tmpfs configuration above. The later UI loading fix does
+not change these database operations.
+
+| Operation | 1,000,000 synthetic events |
+| --- | ---: |
+| Import | 44,653 ms |
+| Reopen | 3 ms |
+| First summary with artist discovery | 7,383 ms |
+| Cached summary, median | 0.21 ms |
+| Calendar after summary | 3,524 ms |
+| Cached calendar, median | 0.63 ms |
+| First search including count | 657 ms |
+| Next search page, median | 3.15 ms |
+| Last unfiltered page, median | 435.59 ms |
+| Peak test process RSS | 498,892 kB |
+
+The test checked totals against generated durations and counts. A deep
+offset still costs substantially more than browsing the next page. This
+run excludes rendering, Journey graph preparation, backup validation and
+restore. Restore streams bytes and rows but needs extra local storage and
+several full scans. Measure those separately on the target device.
+
+Android packaging on JDK 21 produced unsigned APKs of 7,088,565 bytes
+(standard) and 1,883,646 bytes (R8 with resource shrinking). Both passed
+ZIP integrity checks and declared app.echostats, version 0.4.0, code 3,
+minimum API 26 and target API 36. Packaging excluded release lint tasks
+because lint-gradle was unavailable in the offline cache. Debug and
+instrumentation APKs compiled. No Android device runs, launch timings,
+installation checks or memory profiles were performed for these builds.
+Run release lint and the physical device workflow above, including the
+restore confirmation and previous database path, before distribution.

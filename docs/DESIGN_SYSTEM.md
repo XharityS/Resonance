@@ -18,7 +18,13 @@ The reusable components live in [the common UI directory](../composeApp/src/comm
 | Motion.kt | Route entrance and the animation preference shared by controls, navigation, numeric displays and Wrapped. |
 | Charts.kt and RadialChart.kt | Line and bar plots, fixed-cell heatmaps, relative bars and the interactive hourly dial. |
 
-Use the window color between functional sections. Use one primary surface for related content, the secondary color for neutral controls and an overlay surface for dialogs. Keep accent fills for primary actions and selected choices. The dark hero uses the active accent's lighter signal color for its number and dial. Light, dark and system modes each support Iris, Jade and Rose.
+Use the window color between functional sections. Use one primary surface for related content, the secondary color for neutral controls and an overlay surface for dialogs. Keep accent fills for primary actions and selected choices. The dark hero uses the active accent's lighter signal color for its number and dial. Light and dark have equal priority. System follows the platform. Always use
+the dark stage on Overview, including in light mode. Define each preset in
+Theme.kt with accent, accentSurface and a separate signal for the stage.
+Use onAccent for primary action labels and onStage for hero text. Iris, Jade,
+Rose, Ocean, Amber, Slate and Teal each preview the stage and chart in
+Appearance. Radio semantics, a check and a border indicate selection. The
+previews wrap on narrow screens.
 
 Use a 32–40 sp screen title, a 21 sp section title and 12–16 sp labels and metadata. The duration display scales up to 78 sp. Give its unit and remaining minutes a separate line. A second metric usually belongs in the same surface as the first. Limit line lengths for settings and reading-heavy content. The bundled typeface and icon set have open licenses. [Inter license](Inter-OFL.txt) · [Lucide license](../composeApp/src/commonMain/composeResources/files/Lucide-LICENSE.txt)
 
@@ -54,7 +60,11 @@ absolute magnitude. Keep signed values and units visible alongside the chart.
 
 Journey draws a page of at most eight periods. Tap a band or use the four
 navigation controls. The underline, dates and numerical legend follow selection.
-Artist colors use ID hashes with deterministic collision resolution within the page. A different collision set can change a color. Uncolored gaps between periods carry no
+Journey builds a graph of co-visible leaders across the selection. Each ID
+gets a stable slot for that selection. The greedy assignment favors unused
+neighbor colors. Seven slots can still require reuse. Changing filters can
+change the assignment. The year and date controls select period starts in
+memory and the artist card sits beside the chart on wide screens. Uncolored gaps between periods carry no
 estimate. No line connects samples across a gap.
 
 ## Calendar layout
@@ -64,3 +74,26 @@ width. Below that threshold, seven columns show the selected month with
 numbered dates. Both views use the same annual maximum for the active metric.
 A border marks selection. Hover and date navigation expose the exact value.
 The weekly rhythm heatmap retains its independent fixed-size cells.
+
+## Verification for 0.4.1 development
+
+Linux Desktop was rendered on Xvfb with software fallback and fictional data.
+The Overview and Appearance screens were inspected with all seven presets in
+both modes. Calendar and artist and track details were inspected in light
+and dark. Journey was exercised at 320, 390, 768, 1024 and 1440 pixel widths.
+Rapidly opening Journey while Overview was loading exposed a stale first
+frame. The shared loader now creates fresh state for each query. A Compose
+runtime test and repeated screen changes cover this case.
+
+The English and Russian resource files have 234 matching string keys and
+matching indexed placeholders. This check excludes inline text. Examples
+still needing work include Overview ranking headings, duration suffixes,
+analytical explanations, dynamic counts and errors. Test large system
+fonts, keyboard traversal, screen readers and Android locale changes before
+declaring parity. The desktop checks do not cover Windows, macOS, physical
+Android, Wayland or hardware rendering in this pass.
+
+With a Russian system locale, choosing English in Appearance displayed a
+restart notice. The next launch used English with the same local database.
+Desktop stores this choice in Java Preferences. Android 13 and later use
+the platform app locale. Older Android versions follow system settings.

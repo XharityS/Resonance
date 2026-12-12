@@ -10,9 +10,11 @@ Resonance is a local music analytics application for Spotify listening history. 
 
 The gallery was captured in the running app with a fictional listening history created for these screenshots.
 
-[![Dark overview with listening time, weekly rhythm, daily activity and rankings](docs/images/overview-dark.png)](docs/images/overview-dark.png)
+| Light · Ocean | Dark · Amber |
+| --- | --- |
+| [![Ocean overview with the dark listening card](docs/images/overview-ocean.png)](docs/images/overview-ocean.png) | [![Amber overview with listening time and rankings](docs/images/overview-dark.png)](docs/images/overview-dark.png) |
 
-[View the compact desktop overview](docs/images/overview-compact.png)
+[Compact desktop overview](docs/images/overview-compact.png) · [Appearance in Russian on compact desktop](docs/images/appearance-compact.png) · [Compact desktop Journey](docs/images/journey-compact.png) · [Backup review](docs/images/restore.png)
 
 **Calendar and daily details**
 
@@ -106,7 +108,12 @@ applies a global date filter. Choose All time to expand it again.
 Artist, track and album details compare listening with the selected history.
 Use the chart menu for duration, events or share of time. In Settings, open
 Library coverage to check metadata, valid Spotify links and known playback flags.
-SQLite restore is still pending.
+In the 0.4.1 development branch, Settings → Restore backup checks a SQLite
+backup and shows event and import counts before you confirm replacement.
+The previous database stays on this device, including after clearing the
+current history. Read [recovery and storage limits](docs/DATABASE.md#restore-and-recovery)
+before restoring. In catalogs you can sort by qualified streams. In Journey
+choose a period by start year and date when there are more than eight periods.
 
 - Overview with listening time, event counts, artist, track and album rankings, and weekday/hour activity.
 - Searchable catalogs, metadata detail pages and a paged playback history with configurable columns.
@@ -115,7 +122,7 @@ SQLite restore is still pending.
 - Listening journey with selectable period bands, leading artist shares, plays per active day and a secondary monthly view.
 - Compare signed changes in play share separately from time changes. Select an artist to explore their history.
 - Explore artist phases and track interests on dated bars. Open a session to check estimated coverage and idle time.
-- System, light and dark themes with three accents and an optional compact layout.
+- System, light and dark themes with seven accents and an optional compact layout.
 
 `Ctrl+O` opens import on Linux and Windows. `Alt+Left` returns to the previous screen.
 
@@ -129,10 +136,10 @@ New installations use `Resonance/history.db` under `$XDG_DATA_HOME` (default `~/
 
 The Gradle Kotlin Multiplatform project keeps domain types, calendar logic, analytics, EchoUI and SQLDelight queries in `commonMain`. The JVM shared source set contains Spotify ZIP/JSON ingestion, storage queries, the application controller and screens. Desktop and Android provide their own SQLite drivers, file pickers, dialogs and launchers. Tests use synthetic Spotify exports.
 
-Some Spotify exports lack IDs and metadata. The application uses deterministic fallback identities and reports data as first recorded in the imported history. English is the default interface language. Russian translations cover the main shell and onboarding. Database restore UI, Report export and additional chart types are pending.
+Some Spotify exports lack IDs and metadata. The application uses deterministic fallback identities and reports data as first recorded in the imported history. The interface follows the system language with English fallback. Choose System, English or Russian in Appearance on Desktop (restart required) or Android 13+. Older Android versions follow the device language. Language is stored outside SQLite. Some analytical explanations, count labels, filters and dialogs still use English. Offline HTML reports remain on the roadmap.
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Design system](docs/DESIGN_SYSTEM.md)
+- [Design system](docs/DESIGN_SYSTEM.md) and [EchoUI extraction plan](docs/ECHOUI_EXTRACTION.md)
 - [Analytics](docs/ANALYTICS.md)
 - [Import formats](docs/IMPORT_FORMATS.md)
 - [Database](docs/DATABASE.md)
