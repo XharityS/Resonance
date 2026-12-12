@@ -124,7 +124,7 @@ compose.desktop {
         mainClass = "echostats.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.Dmg)
-            packageName = "echostats"
+            packageName = "resonance"
             packageVersion = "$major.$minor.$installerPatch"
             modules("java.sql", "jdk.unsupported")
             macOS {

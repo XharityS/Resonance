@@ -1,6 +1,6 @@
 # EchoUI 2.0
 
-EchoUI is the shared Compose Foundation interface for EchoStats. Overview uses a single listening-time display, an hourly dial and six supporting figures in one surface. The chart and library rankings occupy separate reading areas. Catalogs emphasize names and relative listening time. History uses a table or a chronological list. Wrapped gives each slide the full content area.
+EchoUI is the shared Compose Foundation interface for Resonance. Overview uses a single listening-time display, an hourly dial and six supporting figures in one surface. The chart and library rankings occupy separate reading areas. Catalogs emphasize names and relative listening time. History uses a table or a chronological list. Wrapped gives each slide the full content area.
 
 ![Overview in the dark theme, with a listening-time display, hourly dial, weekly heatmap, timeline and rankings](images/overview-dark.png)
 

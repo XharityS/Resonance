@@ -3,7 +3,7 @@
     <application android:name="echostats.EchoApplication"
         android:allowBackup="false"
         android:icon="@drawable/echostats_icon"
-        android:label="EchoStats"
+        android:label="Resonance"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name="echostats.MainActivity"

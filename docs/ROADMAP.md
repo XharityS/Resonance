@@ -19,7 +19,7 @@ The first release covers the local desktop workflow from Spotify import through 
 - [ ] Optional metadata retrieval with a transparent network policy, request limits, and caching.
 - [ ] Replace the in-memory fingerprint occurrence map with SQLite staging for especially large imports, cache heavy summaries, and evaluate keyset pagination for arbitrary filters. Measure additional datasets and aspect ratios before claiming performance guarantees.
 
-The application currently provides a subset of the full EchoStats specification. Core workflows should remain usable offline as the remaining functionality is added.
+The application currently provides a subset of the full Resonance specification. Core workflows should remain usable offline as the remaining functionality is added.
 
 - [x] Experimental monthly artist distributions, change evidence and normalized period comparisons.
 - [x] Compare net and cumulative artist-share movement across four supported months, with synthetic drift and reversal tests.

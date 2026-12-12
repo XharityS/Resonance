@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to EchoStats (Resonance) are documented here.
+All notable changes to Resonance are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org/) during initial development.
 
@@ -21,6 +21,7 @@ Dates below reflect repository history, not published release dates. Versions be
 - Add an optional R8 and resource-shrunk Android release build for performance testing.
 
 ### Changed
+- Renamed the application to Resonance, retaining access to existing databases and Android installations.
 - Artist phases and track obsessions show sustained above-baseline runs, their underlying plays and the most recent recurrence.
 - Replaced Wrapped slides with Listening journey, a monthly view of effective artist counts, returning plays and changes in artist mix. Compare now reports artist share turnover alongside time differences.
 - Reuse recent analytical summaries and the current History result count. Read only the playback fields and discovery dimensions required by each summary.

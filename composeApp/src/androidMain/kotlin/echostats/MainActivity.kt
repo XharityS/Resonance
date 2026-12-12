@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val openBackupPicker: (() -> Unit)? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            { saveBackup.launch("echostats-backup.db") }
+            { saveBackup.launch("resonance-backup.db") }
         } else null
         val actions = DocumentActions(
             import = { directory ->
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
             },
             export = { filters ->
                 model.pendingExport = filters
-                saveHistory.launch("echostats-history.json")
+                saveHistory.launch("resonance-history.json")
             },
             backup = openBackupPicker,
             openLink = { url ->

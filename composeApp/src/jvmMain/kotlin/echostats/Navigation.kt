@@ -85,7 +85,7 @@ internal fun Sidebar(state: AppState, controller: AppController, collapsed: Bool
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(11.dp, if (collapsed) Alignment.CenterHorizontally else Alignment.Start)) {
             EchoLogo()
-            if (!collapsed) Txt("EchoStats", 20, weight = FontWeight.SemiBold, lines = 1)
+            if (!collapsed) Txt("Resonance", 20, weight = FontWeight.SemiBold, lines = 1)
         }
         NavItem(Screen.Overview, state, collapsed, controller)
         if (!collapsed) NavGroup(stringResource(Res.string.library_group), libraryOpen) { libraryOpen = !libraryOpen }

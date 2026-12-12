@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 private fun databasePath(): Path {
-    System.getProperty("echostats.database")?.let { return Path.of(it).toAbsolutePath() }
+    (System.getProperty("resonance.database") ?: System.getProperty("echostats.database"))?.let { return Path.of(it).toAbsolutePath() }
     val user = Path.of(System.getProperty("user.home"))
     val os = System.getProperty("os.name").lowercase()
     val base = when {
@@ -35,7 +35,9 @@ private fun databasePath(): Path {
         else -> System.getenv("XDG_DATA_HOME")?.takeIf { Path.of(it).isAbsolute }?.let(Path::of)
             ?: user.resolve(".local/share")
     }
-    return base.resolve("EchoStats/history.db")
+    val current = base.resolve("Resonance/history.db")
+    val legacy = base.resolve("EchoStats/history.db")
+    return if (java.nio.file.Files.exists(legacy) && java.nio.file.Files.notExists(current)) legacy else current
 }
 
 fun main() {
@@ -60,7 +62,7 @@ private fun runDesktop() = application {
             failure = true
         }
     }
-    Window(onCloseRequest = ::exitApplication, title = "EchoStats",
+    Window(onCloseRequest = ::exitApplication, title = "Resonance",
         state = rememberWindowState(width = 1320.dp, height = 870.dp),
         onPreviewKeyEvent = { event ->
             val current = controller
@@ -81,7 +83,7 @@ private fun runDesktop() = application {
                 val palette = palette(isSystemInDarkTheme(), Accent.Iris)
                 CompositionLocalProvider(Echo provides palette) {
                     Box(Modifier.fillMaxSize().background(palette.background), contentAlignment = Alignment.Center) {
-                        Txt(if (failure) "EchoStats could not open the local database." else stringResource(Res.string.loading))
+                        Txt(if (failure) "Resonance could not open the local database." else stringResource(Res.string.loading))
                     }
                 }
             } else {
@@ -91,9 +93,9 @@ private fun runDesktop() = application {
                         if (files.isNotEmpty()) current.preview(desktopImport(files))
                     },
                     export = { filters ->
-                        chooseDestination(window, "echostats-history.json")?.let { current.export(it, filters) }
+                        chooseDestination(window, "resonance-history.json")?.let { current.export(it, filters) }
                     },
-                    backup = { chooseDestination(window, "echostats-backup.db")?.let(current::backup) },
+                    backup = { chooseDestination(window, "resonance-backup.db")?.let(current::backup) },
                     openLink = { openLink(it, current) }
                 )
                 EchoApp(current, actions)

@@ -16,7 +16,7 @@ internal fun openDesktopStore(path: Path?): Store {
             cursor.next()
             QueryResult.Value(cursor.getLong(0) ?: 0L)
         }, 0).value
-        check(version <= EchoDatabase.Schema.version) { "This database was created by a newer version of EchoStats." }
+        check(version <= EchoDatabase.Schema.version) { "This database was created by a newer version of Resonance." }
         if (version < EchoDatabase.Schema.version) {
             EchoDatabase(driver).historyQueries.transaction {
                 if (version == 0L) EchoDatabase.Schema.create(driver)

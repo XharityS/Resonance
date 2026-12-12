@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         google()
     }
 }
-rootProject.name = "EchoStats"
+rootProject.name = "Resonance"
 include(":composeApp")

@@ -39,18 +39,18 @@ jobs:
           if [ -d composeApp/build/compose/logs ]; then
             find composeApp/build/compose/logs -name '*-err.txt' -type f -print -exec cat {} \;
           fi
-      - name: Install, start and uninstall EchoStats
+      - name: Install, start and uninstall Resonance
         shell: pwsh
         run: |
           $msi = @(Get-ChildItem composeApp/build/compose/binaries/main/msi -Filter *.msi)
-          if ($msi.Count -ne 1) { throw 'Expected a single EchoStats MSI.' }
-          $launcher = Join-Path $env:ProgramFiles 'echostats/echostats.exe'
-          $database = Join-Path $env:RUNNER_TEMP 'echostats-smoke/history.db'
-          $stdoutLog = Join-Path $env:RUNNER_TEMP 'echostats-stdout.log'
-          $stderrLog = Join-Path $env:RUNNER_TEMP 'echostats-stderr.log'
+          if ($msi.Count -ne 1) { throw 'Expected a single Resonance MSI.' }
+          $launcher = Join-Path $env:ProgramFiles 'resonance/resonance.exe'
+          $database = Join-Path $env:RUNNER_TEMP 'resonance-smoke/history.db'
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'resonance-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'resonance-stderr.log'
 
           function Invoke-Installer($operation) {
-            $log = Join-Path $env:RUNNER_TEMP "echostats-$operation.log"
+            $log = Join-Path $env:RUNNER_TEMP "resonance-$operation.log"
             $process = Start-Process msiexec.exe `
               -ArgumentList "/$operation `"$($msi[0].FullName)`" /qn /norestart /l*v `"$log`"" `
               -Wait -PassThru
@@ -62,12 +62,12 @@ jobs:
 
           Invoke-Installer 'i'
           try {
-            $env:JAVA_TOOL_OPTIONS = "`"-Dechostats.database=$database`""
+            $env:JAVA_TOOL_OPTIONS = "`"-Dresonance.database=$database`""
             $app = Start-Process $launcher -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
             $deadline = (Get-Date).AddSeconds(60)
             $header = $null
             do {
-              if ($app.HasExited) { throw "EchoStats exited with $($app.ExitCode)." }
+              if ($app.HasExited) { throw "Resonance exited with $($app.ExitCode)." }
               if ((Test-Path $database) -and (Get-Item $database).Length -ge 16) {
                 $bytes = [byte[]](Get-Content $database -AsByteStream -TotalCount 16)
                 $header = [Text.Encoding]::ASCII.GetString($bytes)
@@ -116,6 +116,6 @@ jobs:
           volume=$(mktemp -d)
           hdiutil attach -nobrowse -readonly -mountpoint "$volume" "${images[0]}"
           trap 'hdiutil detach "$volume"; rmdir "$volume"' EXIT
-          bundle="$volume/echostats.app/Contents"
-          test -x "$bundle/MacOS/echostats"
+          bundle="$volume/resonance.app/Contents"
+          test -x "$bundle/MacOS/resonance"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Info.plist")" = app.echostats

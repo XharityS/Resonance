@@ -1,4 +1,4 @@
-# EchoStats performance
+# Resonance performance
 
 ## Findings and changes
 
@@ -87,7 +87,7 @@ scripts/android-performance.sh capture poco-c65-release-tracks-first-flings.txt
 4. Save a system trace during the same sequence. In Android Studio's System Trace or Perfetto, include scheduling, CPU frequency, rendering and ART events. Inspect initial measure/layout, text initialization, GC, main thread activity and RenderThread. On Android 12 and later use FrameTimeline to identify missed deadlines. Sample `adb shell dumpsys meminfo app.echostats` before and after the same scroll.
 5. Compare ordinary release with freshly installed and previously used copies. If measuring the effect of ART compilation, record the compilation mode and change it only on a test installation. The reported POCO C65 warm-up is consistent with several startup costs. The desktop timings do not establish which one causes the slow first flings.
 
-Baseline and Startup Profiles generated from EchoStats user journeys and automated Macrobenchmark tests are open. The Android Gradle toolchain can package profiles from dependencies. App-specific profiles should be generated in a release-like target on a compatible device and evaluated with the startup and scroll scenarios above before enabling them by default.
+Baseline and Startup Profiles generated from Resonance user journeys and automated Macrobenchmark tests are open. The Android Gradle toolchain can package profiles from dependencies. App-specific profiles should be generated in a release-like target on a compatible device and evaluated with the startup and scroll scenarios above before enabling them by default.
 
 ## Remaining work and branch integration
 

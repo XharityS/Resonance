@@ -83,7 +83,7 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
             Card(Modifier.fillMaxWidth()) {
                 SectionTitle("Privacy", Res.drawable.lucide_settings)
                 Txt("Imported records stay in your local database. No account, telemetry, or metadata service is required.")
-                Txt("EchoStats $APP_VERSION", 17, weight = FontWeight.SemiBold)
+                Txt("Resonance $APP_VERSION", 17, weight = FontWeight.SemiBold)
                 EchoButton("Repository and documentation") { actions.openLink("https://github.com/XharityS/Resonance") }
             }
         }
