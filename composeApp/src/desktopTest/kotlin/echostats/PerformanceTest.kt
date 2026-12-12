@@ -58,6 +58,13 @@ class PerformanceTest {
                 val warm = medianMillis {
                     assertEquals(count.toLong(), store.summary(filters, TimeZone.UTC, 30 * 60_000L, today, discovery = DiscoveryScope.Artists).count)
                 }
+                val calendar = measureTimeMillis {
+                    val days = store.calendar(filters, TimeZone.UTC, 0)
+                    assertEquals(count.toLong(), days.values.sumOf { it.events })
+                    assertEquals(expectedMs, days.values.sumOf { it.ms })
+                }
+                val cached = medianMillis { check(store.calendar(filters, TimeZone.UTC, 0).isNotEmpty()) }
+                println("Calendar rows=$count cold=${calendar}ms cached=${cached}ms")
                 val search = Filters(search = "Synthetic 1")
                 val firstSearch = measureTimeMillis {
                     store.page(search, false, 0).also { assertEquals(80, it.size) }

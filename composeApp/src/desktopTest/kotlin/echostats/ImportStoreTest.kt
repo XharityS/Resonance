@@ -178,6 +178,15 @@ class ImportStoreTest {
                 assertEquals(1L, summary.qualified)
                 assertEquals(.5, summary.skipRate)
                 assertEquals(2L, summary.sessionCount)
+                val calendar = store.calendar(Filters(), TimeZone.UTC, 0)
+                assertEquals(summary.ms, calendar.values.sumOf { it.ms })
+                assertEquals(summary.qualified, calendar.values.sumOf { it.streams })
+                assertSame(calendar, store.calendar(Filters(), TimeZone.UTC, 0))
+                val csv = root.resolve("selected.csv")
+                store.export(csv, Filters(type = ContentType.Podcast), csv = true)
+                assertTrue(csv.readText().startsWith("timestamp_utc,played_ms,"))
+                assertEquals(2, csv.readLines().size)
+                assertTrue(csv.readText().contains("Podcast"))
                 val exported = root.resolve("export.json")
                 store.export(exported, Filters(type = ContentType.Music))
                 assertEquals(2, Json.parseToJsonElement(exported.readText()).jsonArray.size)
@@ -291,5 +300,13 @@ class ImportStoreTest {
         } finally {
             root.toFile().deleteRecursively()
         }
+    }
+
+    @Test fun csvEscapesTextAndGuardsSpreadsheetFormulas() {
+        assertEquals("", csvField(null))
+        assertEquals("\"a,\"\"b\"\"\nc\"", csvField("a,\"b\"\nc"))
+        assertEquals("\"'  =1+1\"", csvField("  =1+1"))
+        assertEquals("\"'@x\"", csvField("@x"))
+        assertEquals("\"Море\"", csvField("Море"))
     }
 }

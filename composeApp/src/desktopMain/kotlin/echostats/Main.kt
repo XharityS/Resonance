@@ -92,8 +92,8 @@ private fun runDesktop() = application {
                         val files = chooseImport(window, directory)
                         if (files.isNotEmpty()) current.preview(desktopImport(files))
                     },
-                    export = { filters ->
-                        chooseDestination(window, "resonance-history.json")?.let { current.export(it, filters) }
+                    export = { filters, csv ->
+                        chooseDestination(window, if (csv) "resonance-history.csv" else "resonance-history.json")?.let { current.export(it, filters, csv) }
                     },
                     backup = { chooseDestination(window, "resonance-backup.db")?.let(current::backup) },
                     openLink = { openLink(it, current) }

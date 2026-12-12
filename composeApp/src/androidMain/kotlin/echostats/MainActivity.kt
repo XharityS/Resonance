@@ -56,10 +56,13 @@ class MainActivity : ComponentActivity() {
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) controller.preview(folderSelection(uri))
     }
-    private val saveHistory = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    private val saveHistory = historyPicker("application/json", false)
+    private val saveCsv = historyPicker("text/csv", true)
+
+    private fun historyPicker(mime: String, csv: Boolean) = registerForActivityResult(ActivityResultContracts.CreateDocument(mime)) { uri ->
         val filters = model.pendingExport
         model.pendingExport = null
-        if (uri != null && filters != null) controller.export(filters) {
+        if (uri != null && filters != null) controller.export(filters, csv) {
             requireNotNull(contentResolver.openOutputStream(uri, "wt"))
         }
     }
@@ -79,9 +82,9 @@ class MainActivity : ComponentActivity() {
             import = { directory ->
                 if (directory) pickFolder.launch(null) else pickDocuments.launch(arrayOf("*/*"))
             },
-            export = { filters ->
+            export = { filters, csv ->
                 model.pendingExport = filters
-                saveHistory.launch("resonance-history.json")
+                if (csv) saveCsv.launch("resonance-history.csv") else saveHistory.launch("resonance-history.json")
             },
             backup = openBackupPicker,
             openLink = { url ->

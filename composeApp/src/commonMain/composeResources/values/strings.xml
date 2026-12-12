@@ -122,4 +122,12 @@
     <string name="cal_year">Year</string>
     <string name="observed_days_only">Recorded days in the selection, grouped for longer histories.</string>
     <string name="csv_export">Export filtered CSV</string>
+    <string name="quality">Library coverage</string>
+    <string name="quality_titles">Named tracks</string>
+    <string name="quality_artists">Artist metadata</string>
+    <string name="quality_albums">Album metadata</string>
+    <string name="quality_links">Valid Spotify links</string>
+    <string name="quality_skip">Known skip flag</string>
+    <string name="quality_shuffle">Known shuffle flag</string>
+    <string name="quality_batch">%1$s files · %2$s invalid records · %3$s malformed files</string>
 </resources>

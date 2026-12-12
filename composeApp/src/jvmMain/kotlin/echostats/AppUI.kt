@@ -19,7 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal data class DocumentActions(
     val import: (directory: Boolean) -> Unit,
-    val export: (Filters) -> Unit,
+    val export: (Filters, Boolean) -> Unit,
     val backup: (() -> Unit)?,
     val openLink: (String) -> Unit
 )

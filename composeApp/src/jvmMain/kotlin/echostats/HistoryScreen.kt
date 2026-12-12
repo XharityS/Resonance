@@ -43,7 +43,7 @@ private fun ColumnField.value(event: ListeningEvent, prefs: Preferences): String
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HistoryScreen(state: AppState, controller: AppController, export: (Filters) -> Unit) {
+internal fun HistoryScreen(state: AppState, controller: AppController, export: (Filters, Boolean) -> Unit) {
     var search by remember { mutableStateOf("") }
     var applied by remember { mutableStateOf("") }
     var oldest by remember { mutableStateOf(false) }
@@ -63,7 +63,11 @@ internal fun HistoryScreen(state: AppState, controller: AppController, export: (
                 EchoButton(if (oldest) "Oldest first" else "Newest first", shape = EchoShape.segment(0, 1)) { oldest = !oldest }
                 if (allowColumns) EchoButton("Columns", shape = EchoShape.segment(1, 2)) { editColumns = true }
                 EchoButton("Export filtered JSON", shape = EchoShape.segment(1, 1), icon = Res.drawable.lucide_download, enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
-                    export(filters)
+                    export(filters, false)
+                }
+                EchoButton(stringResource(Res.string.csv_export), icon = Res.drawable.lucide_download,
+                    enabled = (result as? Load.Data)?.value?.total?.let { it > 0 } == true) {
+                    export(filters, true)
                 }
             }
             when (result) {

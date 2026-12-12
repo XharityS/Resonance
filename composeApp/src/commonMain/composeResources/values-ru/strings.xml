@@ -122,4 +122,12 @@
     <string name="cal_year">Год</string>
     <string name="observed_days_only">Дни с записями в выборке. Длинные серии сгруппированы.</string>
     <string name="csv_export">Экспорт выборки в CSV</string>
+    <string name="quality">Полнота данных</string>
+    <string name="quality_titles">С названием трека</string>
+    <string name="quality_artists">С именем артиста</string>
+    <string name="quality_albums">С названием альбома</string>
+    <string name="quality_links">Со ссылкой Spotify</string>
+    <string name="quality_skip">С признаком пропуска</string>
+    <string name="quality_shuffle">С признаком перемешивания</string>
+    <string name="quality_batch">Файлов — %1$s · неверных записей — %2$s · повреждённых файлов — %3$s</string>
 </resources>

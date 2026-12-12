@@ -246,15 +246,16 @@ internal class AppController(private val store: Store, private val scope: Corout
 
     suspend fun recentPlayback(filters: Filters) = store.page(filters, ascending = false, offset = 0, size = 8)
 
+    suspend fun coverage() = store.coverage()
     suspend fun spotifyDestination(trackId: String) = store.spotifyDestination(trackId)
 
     suspend fun history(filters: Filters, oldFirst: Boolean, page: Int): HistoryPage =
         HistoryPage(store.page(filters, oldFirst, page * 80L), store.count(filters))
 
-    fun export(file: Path, filters: Filters) = dataOperation("History exported.") { store.export(file, filters) }
+    fun export(file: Path, filters: Filters, csv: Boolean) = dataOperation("History exported.") { store.export(file, filters, csv) }
     fun backup(file: Path) = dataOperation("Database backup saved.") { store.backup(file) }
-    fun export(filters: Filters, destination: () -> OutputStream) = dataOperation("History exported.") {
-        store.export(filters, destination)
+    fun export(filters: Filters, csv: Boolean, destination: () -> OutputStream) = dataOperation("History exported.") {
+        store.export(filters, csv, destination)
     }
     fun backup(cache: Path, destination: () -> OutputStream) = dataOperation("Database backup saved.") {
         store.backup(cache, destination)

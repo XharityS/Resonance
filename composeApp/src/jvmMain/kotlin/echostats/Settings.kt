@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import echostats.resources.*
+import org.jetbrains.compose.resources.stringResource
 import kotlinx.datetime.TimeZone
 
 @Composable
@@ -60,8 +61,25 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
                 SectionTitle("Data", Res.drawable.lucide_folder_open)
                 Txt("${library?.let { number(it.count) } ?: "—"} playback events in the local database.", muted = true)
                 FilterRow("Spotify history") { EchoButton("Import", onClick = controller::showImport) }
+                var inspect by remember { mutableStateOf(false) }
+                EchoButton(stringResource(Res.string.quality), selected = inspect) { inspect = !inspect }
+                if (inspect) when (val coverage = loadData(state.revision) { controller.coverage() }) {
+                    Load.Loading -> Loading()
+                    is Load.Failed -> Failure(coverage.message)
+                    is Load.Data -> with(coverage.value) {
+                        if (count > 0) {
+                            Txt("${stamp(first, p)} – ${stamp(last, p)}", 13)
+                            Fact(stringResource(Res.string.qualified), number(qualified))
+                            for ((label, n) in listOf(Res.string.quality_titles to titles, Res.string.quality_artists to artists,
+                                Res.string.quality_albums to albums, Res.string.quality_links to links,
+                                Res.string.quality_skip to skip, Res.string.quality_shuffle to shuffle)) {
+                                Fact(stringResource(label), "${number(n)} · ${percent(ratio(n, count))}")
+                            }
+                        }
+                    }
+                }
                 FilterRow("Export the complete history") {
-                    EchoButton("Save JSON") { actions.export(Filters()) }
+                    EchoButton("Save JSON") { actions.export(Filters(), false) }
                 }
                 actions.backup?.let { backup ->
                     FilterRow("Back up the application’s SQLite database") { EchoButton("Save backup", onClick = backup) }
@@ -75,6 +93,7 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
                     Txt("Recent imports", 16, weight = FontWeight.SemiBold)
                     batches.take(20).forEach {
                         Txt("${stamp(it.imported_at, p)} · ${number(it.added)} new / ${number(it.records)} read", muted = true)
+                        Txt(stringResource(Res.string.quality_batch, number(it.files), number(it.invalid), number(it.malformed_files)), 12, muted = true)
                     }
                 }
             }

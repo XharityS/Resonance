@@ -167,6 +167,13 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
             filters.offline.asDb(), filters.incognito.asDb(), filters.search).executeAsOne().also { filteredCount = filters to it }
     }
 
+    suspend fun coverage() = withContext(worker) {
+        val result = LibraryCoverage()
+        val context = coroutineContext
+        stream(exportRows(Filters()), context::ensureActive) { result.add(it.event()) }
+        result
+    }
+
     suspend fun allCount() = withContext(worker) { history.allCount().executeAsOne() }
     suspend fun batches() = withContext(worker) { history.batches().executeAsList() }
     suspend fun countries() = withContext(worker) { history.countries().executeAsList() }
@@ -187,12 +194,12 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
         invalidateHistory()
     }
 
-    suspend fun export(destination: Path, filters: Filters) = withContext(worker) {
+    suspend fun export(destination: Path, filters: Filters, csv: Boolean = false) = withContext(worker) {
         val context = coroutineContext
         verifyDestination(destination)
         val temporary = Files.createTempFile(destination.toAbsolutePath().parent, ".echostats-", ".tmp")
         try {
-            Files.newBufferedWriter(temporary).use { writeHistory(it, filters, context::ensureActive) }
+            Files.newBufferedWriter(temporary).use { writeHistory(it, filters, csv, context::ensureActive) }
             context.ensureActive()
             Files.move(temporary, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         } finally {
@@ -201,12 +208,24 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
         Unit
     }
 
-    suspend fun export(filters: Filters, destination: () -> OutputStream) = withContext(worker) {
+    suspend fun export(filters: Filters, csv: Boolean = false, destination: () -> OutputStream) = withContext(worker) {
         val context = coroutineContext
-        destination().bufferedWriter().use { writeHistory(it, filters, context::ensureActive) }
+        destination().bufferedWriter().use { writeHistory(it, filters, csv, context::ensureActive) }
     }
 
-    private fun writeHistory(writer: Writer, filters: Filters, checkActive: () -> Unit) {
+    private fun writeHistory(writer: Writer, filters: Filters, csv: Boolean, checkActive: () -> Unit) {
+        if (csv) {
+            writer.write("timestamp_utc,played_ms,track,artist,album,type,platform,country,reason_start,reason_end,skipped,offline,shuffle,incognito\r\n")
+            stream(exportRows(filters), checkActive) { row ->
+                val event = row.event()
+                writer.write(listOf(kotlin.time.Instant.fromEpochMilliseconds(event.timestamp).toString(),
+                    event.playedMs.toString(), event.title, event.artist, event.album, event.type.name,
+                    event.platform, event.country, event.startReason, event.endReason, event.skipped?.toString(),
+                    event.offline?.toString(), event.shuffle?.toString(), event.incognito?.toString())
+                    .joinToString(",", postfix = "\r\n", transform = ::csvField))
+            }
+            return
+        }
         writer.write("[")
         var comma = false
         stream(exportRows(filters), checkActive) { row ->
@@ -301,3 +320,34 @@ private fun Listening_event.event() = ListeningEvent(
 )
 
 private fun Boolean?.asDb(): Long? = this?.let { if (it) 1L else 0L }
+
+internal fun csvField(raw: String?): String {
+    if (raw == null) return ""
+    val first = raw.trimStart { it.isWhitespace() || it == '\uFEFF' }.firstOrNull()
+    val text = if (first != null && first in "=+-@" || raw.firstOrNull() in listOf('\t', '\r', '\n')) "'$raw" else raw
+    return "\"" + text.replace("\"", "\"\"") + "\""
+}
+
+internal class LibraryCoverage {
+    var count = 0L
+    var first = 0L
+    var last = 0L
+    var qualified = 0L
+    var titles = 0L
+    var artists = 0L
+    var albums = 0L
+    var links = 0L
+    var skip = 0L
+    var shuffle = 0L
+    fun add(event: ListeningEvent) {
+        if (count++ == 0L) first = event.timestamp
+        last = event.timestamp
+        if (event.qualifiedStream) qualified++
+        if (!event.title.isNullOrBlank()) titles++
+        if (!event.artist.isNullOrBlank()) artists++
+        if (!event.album.isNullOrBlank()) albums++
+        if (event.spotifyDestination() != null) links++
+        if (event.skipped != null) skip++
+        if (event.shuffle != null) shuffle++
+    }
+}
