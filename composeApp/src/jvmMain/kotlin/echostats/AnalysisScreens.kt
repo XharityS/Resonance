@@ -28,13 +28,14 @@ import org.jetbrains.compose.resources.stringResource
 
 internal fun number(n: Long) = NumberFormat.getIntegerInstance().format(n)
 internal fun duration(ms: Long): String {
+    val ru = java.util.Locale.getDefault().language == "ru"
     val h = ms / 3_600_000
     val m = ms / 60_000 % 60
     return when {
-        h > 0 -> "${number(h)} h $m min"
-        m > 0 -> "$m min"
-        ms >= 1000 -> "${ms / 1000} s"
-        else -> "$ms ms"
+        h > 0 -> if (ru) "${number(h)} ч $m мин" else "${number(h)} h $m min"
+        m > 0 -> if (ru) "$m мин" else "$m min"
+        ms >= 1000 -> if (ru) "${ms / 1000} с" else "${ms / 1000} s"
+        else -> if (ru) "$ms мс" else "$ms ms"
     }
 }
 internal fun percent(value: Double?): String = value?.let { NumberFormat.getPercentInstance().format(it) } ?: "—"
@@ -366,45 +367,47 @@ private fun Activity(s: Summary, wide: Boolean) {
 @Composable
 private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
     Card(Modifier.fillMaxWidth(), hero = true) {
-        SectionTitle("Playback behavior", Res.drawable.lucide_audio_waveform)
+        SectionTitle(stringResource(Res.string.chart_playback_behavior), Res.drawable.lucide_audio_waveform)
         Bento(wide, first = { space ->
             Column(space, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Stat("Repeat intensity", percent(s.repeatRate), foot = "Repeat events among identified tracks")
+                Stat(stringResource(Res.string.chart_repeat_intensity), percent(s.repeatRate), foot = stringResource(Res.string.chart_repeat_events_among_identified_tracks))
                 Meter(s.repeatRate?.toFloat() ?: 0f)
-                Fact("Longest consecutive track run", s.longestRepeat.toString())
-                Fact("Shuffle ratio", percent(s.shuffleRate))
-                Fact("Skip rate", percent(s.skipRate))
-                Txt("Shuffle and skip rates use events with a known flag.", 12, muted = true)
+                Fact(stringResource(Res.string.chart_longest_consecutive_track_run), s.longestRepeat.toString())
+                Fact(stringResource(Res.string.chart_shuffle_ratio), percent(s.shuffleRate))
+                Fact(stringResource(Res.string.chart_skip_rate), percent(s.skipRate))
+                Txt(stringResource(Res.string.chart_shuffle_and_skip_rates_use_events_with_a_known), 12, muted = true)
             }
         }, second = { space ->
             Column(space, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Stat("Artist diversity", percent(s.artistDiversity), foot = "How evenly plays are distributed among artists")
+                Stat(stringResource(Res.string.chart_artist_diversity), percent(s.artistDiversity), foot = stringResource(Res.string.chart_how_evenly_plays_are_distributed_among_artists))
                 Meter(s.artistDiversity?.toFloat() ?: 0f)
-                Fact("Track diversity", percent(s.trackDiversity))
+                Fact(stringResource(Res.string.chart_track_diversity), percent(s.trackDiversity))
             }
         })
     }
     s.sequence?.let { sequence ->
         Card(Modifier.fillMaxWidth()) {
-            SectionTitle("Recurring artist transitions", Res.drawable.lucide_arrow_left_right)
-            Txt("Latest ${number(sequence.sampled.toLong())} of ${number(sequence.eligible)} eligible transitions within sessions. Percentages describe the filtered history.", 13, muted = true)
-            if (sequence.links.isEmpty()) Txt("No above-baseline artist pair appeared in two different sessions.", muted = true)
+            SectionTitle(stringResource(Res.string.chart_recurring_artist_transitions), Res.drawable.lucide_arrow_left_right)
+            Txt(stringResource(Res.string.sample_edges, number(sequence.sampled.toLong()).toString(), number(sequence.eligible).toString()), 13, muted = true)
+            if (sequence.links.isEmpty()) Txt(stringResource(Res.string.chart_no_links), muted = true)
+            if (sequence.links.isNotEmpty()) Txt(stringResource(Res.string.links_help), 12, muted = true)
             sequence.links.forEach { link ->
                 Rule()
                 Txt("${link.from} → ${link.to}", 16, weight = FontWeight.SemiBold)
-                Txt("${link.count} transitions in ${link.sessions} sessions · ${percent(link.count.toDouble() / link.outgoing)} of transitions from ${link.from}, versus ${percent(link.incoming.toDouble() / sequence.sampled)} ending at ${link.to} overall.", 13, muted = true)
+                Meter(link.count.toFloat() / link.outgoing)
+                Txt(stringResource(Res.string.edge_stats, link.count.toString(), link.sessions.toString(), percent(link.count.toDouble() / link.outgoing).toString(), link.from.toString(), percent(link.incoming.toDouble() / sequence.sampled).toString(), link.to.toString()), 13, muted = true)
             }
         }
     }
     Bento(wide, first = { modifier ->
-        InterestCard("Artist phases", "Consecutive active days above the artist’s usual share of selected time.",
+        InterestCard(stringResource(Res.string.chart_artist_phases), stringResource(Res.string.chart_consecutive_active_days_above_the_artists_usua),
             s.phases, Dimension.Artist, modifier, controller)
     }, second = { modifier ->
-        InterestCard("Track obsessions", "Consecutive active days above the track’s usual share of selected time.",
+        InterestCard(stringResource(Res.string.chart_track_obsessions), stringResource(Res.string.chart_consecutive_active_days_above_the_tracks_usual),
             s.obsessions, Dimension.Track, modifier, controller)
     })
     Card(Modifier.fillMaxWidth()) {
-        SectionTitle("Artist loyalty", Res.drawable.lucide_users_round)
+        SectionTitle(stringResource(Res.string.chart_artist_loyalty), Res.drawable.lucide_users_round)
         val loyal = remember(s) { s.ranks(Dimension.Artist).sortedByDescending { it.activeDays }.take(8) }
         loyal.forEachIndexed { i, rank ->
             RankRow(rank, Dimension.Artist, controller, "${rank.activeDays} distinct active days",
@@ -412,7 +415,7 @@ private fun Patterns(s: Summary, wide: Boolean, controller: AppController) {
         }
     }
     Card(Modifier.fillMaxWidth()) {
-        SectionTitle("Listening rhythm", Res.drawable.lucide_audio_waveform)
+        SectionTitle(stringResource(Res.string.chart_listening_rhythm), Res.drawable.lucide_audio_waveform)
         Heatmap(s.heat)
     }
 }
@@ -425,12 +428,15 @@ private fun InterestCard(
     Card(modifier) {
         Txt(title, 20, weight = FontWeight.SemiBold)
         Txt(description, 12, muted = true)
-        if (entries.isEmpty()) Txt("No qualifying windows.", muted = true)
-        entries.take(5).forEach { entry ->
-            ActionRow(entry.name, "${entry.first} – ${entry.last} · ${entry.activeDays} active days · ${entry.events} plays · ${percent(entry.share)} of time (usual ${percent(entry.baseline)})") {
+        if (entries.isEmpty()) Txt(stringResource(Res.string.chart_no_qualifying_windows), muted = true)
+        val shown = remember(entries) { entries.take(5).sortedBy { it.first } }
+        if (shown.isNotEmpty()) Fact(shown.first().first.toString(), shown.maxOf { it.last }.toString())
+        shown.forEach { entry ->
+            RangeBar(dateSpan(shown.first().first, shown.maxOf { it.last }, entry.first, entry.last))
+            ActionRow(entry.name, stringResource(Res.string.window_stats, entry.first.toString(), entry.last.toString(), entry.activeDays.toString(), entry.events.toString(), percent(entry.share).toString(), percent(entry.baseline).toString())) {
                 controller.details(Entity(dimension, entry.key, entry.name))
             }
-            entry.previousEnd?.let { Txt("Latest recurrence: run ended $it, elevated again from ${entry.returnStart}", 12, muted = true) }
+            entry.previousEnd?.let { Txt(stringResource(Res.string.repeat_window, it.toString(), entry.returnStart.toString()), 12, muted = true) }
         }
     }
 }
@@ -491,6 +497,7 @@ private fun Sessions(s: Summary, state: AppState, controller: AppController, wid
             Txt("Approximate start · ${stamp(session.start, state.preferences)}")
             Txt("Ended · ${stamp(session.end, state.preferences)}")
             Txt("${duration(session.span)} span · ${duration(session.ms)} played · ${session.tracks} tracks · ${session.artists} artists")
+            if (session.span > 0) Meter(session.coveredMs.toFloat() / session.span)
             Fact("Estimated time with playback", duration(session.coveredMs))
             Fact("Inactive time within session", duration(session.span - session.coveredMs))
             Txt("Simultaneous playback counts once in covered time. Played time adds the durations reported by all devices.", 13, muted = true)
@@ -512,7 +519,7 @@ private fun Devices(s: Summary, controller: AppController, wide: Boolean) {
         }
     }, second = { space ->
         Card(space, hero = true) {
-            SectionTitle("Playback behavior", Res.drawable.lucide_sliders_horizontal)
+            SectionTitle(stringResource(Res.string.chart_playback_behavior), Res.drawable.lucide_sliders_horizontal)
             Fact("Offline", percent(s.offlineRate))
             Fact("Shuffle", percent(s.shuffleRate))
             Fact("Skipped", percent(s.skipRate))
@@ -544,10 +551,10 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
             Card(Modifier.fillMaxWidth()) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     Bento(maxWidth >= 520.dp,
-                        first = { space -> PeriodSelector("Period A", a, (data as? Load.Data)?.value?.current?.ms, space) { editing = true } },
-                        second = { space -> PeriodSelector("Period B", b, (data as? Load.Data)?.value?.previous?.ms, space) { editing = false } })
+                        first = { space -> PeriodSelector(stringResource(Res.string.chart_period_a), a, (data as? Load.Data)?.value?.current?.ms, space) { editing = true } },
+                        second = { space -> PeriodSelector(stringResource(Res.string.chart_period_b), b, (data as? Load.Data)?.value?.previous?.ms, space) { editing = false } })
                 }
-                Txt("Both periods use the current playback filters.", muted = true)
+                Txt(stringResource(Res.string.chart_both_periods_use_the_current_playback_filters), muted = true)
             }
         }
         item {
@@ -562,29 +569,48 @@ internal fun CompareScreen(state: AppState, controller: AppController) {
                     Card(Modifier.fillMaxWidth()) {
                         val difference = x.ms - y.ms
                         val sign = if (difference < 0) "−" else if (difference > 0) "+" else ""
-                        Stat("Listening time change from B to A", sign + duration(kotlin.math.abs(difference)),
-                            foot = if (y.ms > 0) sign + percent(kotlin.math.abs(difference.toDouble() / y.ms)) else "Period B has no listening time")
+                        Stat(stringResource(Res.string.chart_listening_time_change_from_b_to_a), sign + duration(kotlin.math.abs(difference)),
+                            foot = if (y.ms > 0) sign + percent(kotlin.math.abs(difference.toDouble() / y.ms)) else stringResource(Res.string.chart_period_b_has_no_listening_time))
                         Rule()
-                        CompareRow("Metric", "Period A", "Period B")
-                        CompareRow("Listening time", duration(x.ms), duration(y.ms))
-                        CompareRow("Time per calendar day", duration(x.ms / aDays), duration(y.ms / bDays))
-                        CompareRow("Observed active days", x.timeline.size.toString(), y.timeline.size.toString())
-                        CompareRow("Time per active day", x.timeline.size.takeIf { it > 0 }?.let { duration(x.ms / it) } ?: "—",
+                        CompareRow(stringResource(Res.string.chart_metric), stringResource(Res.string.chart_period_a), stringResource(Res.string.chart_period_b))
+                        CompareRow(stringResource(Res.string.chart_listening_time), duration(x.ms), duration(y.ms))
+                        CompareRow(stringResource(Res.string.chart_time_per_calendar_day), duration(x.ms / aDays), duration(y.ms / bDays))
+
+                        CompareRow(stringResource(Res.string.chart_time_per_active_day), x.timeline.size.takeIf { it > 0 }?.let { duration(x.ms / it) } ?: "—",
                             y.timeline.size.takeIf { it > 0 }?.let { duration(y.ms / it) } ?: "—")
-                        CompareRow("Playback events", number(x.count), number(y.count))
-                        CompareRow("Artists", x.ranks(Dimension.Artist).size.toString(), y.ranks(Dimension.Artist).size.toString())
-                        CompareRow("Tracks", x.ranks(Dimension.Track).size.toString(), y.ranks(Dimension.Track).size.toString())
-                        CompareRow("First recorded artists", x.discoveries.count { it.dimension == Dimension.Artist }.toString(),
-                            y.discoveries.count { it.dimension == Dimension.Artist }.toString())
-                        CompareRow("Skip rate", percent(x.skipRate), percent(y.skipRate))
-                        CompareRow("Artist diversity", percent(x.artistDiversity), percent(y.artistDiversity))
-                        CompareRow("Average session span", x.averageSession?.let(::duration) ?: "—", y.averageSession?.let(::duration) ?: "—")
+                        CompareRow(stringResource(Res.string.chart_playback_events), number(x.count), number(y.count))
+                        CompareRow(stringResource(Res.string.chart_artist_diversity), percent(x.artistDiversity), percent(y.artistDiversity))
+                        var details by remember { mutableStateOf(false) }
+                        EchoButton(stringResource(Res.string.evidence), selected = details) { details = !details }
+                        if (details) {
+                            CompareRow(stringResource(Res.string.chart_observed_active_days), x.timeline.size.toString(), y.timeline.size.toString())
+                            CompareRow("Artists", x.ranks(Dimension.Artist).size.toString(), y.ranks(Dimension.Artist).size.toString())
+                            CompareRow("Tracks", x.ranks(Dimension.Track).size.toString(), y.ranks(Dimension.Track).size.toString())
+                            CompareRow(stringResource(Res.string.chart_first_recorded_artists), x.discoveries.count { it.dimension == Dimension.Artist }.toString(),
+                                y.discoveries.count { it.dimension == Dimension.Artist }.toString())
+                            CompareRow(stringResource(Res.string.chart_skip_rate), percent(x.skipRate), percent(y.skipRate))
+                            CompareRow(stringResource(Res.string.chart_average_session_span), x.averageSession?.let(::duration) ?: "—", y.averageSession?.let(::duration) ?: "—")
+                        }
+                    }
+                    Card(Modifier.fillMaxWidth(), hero = true) {
                         val comparison = requireNotNull(data.value.comparison)
+                        SectionTitle(stringResource(Res.string.chart_artist_changes_from_b_to_a), Res.drawable.lucide_arrow_left_right)
+                        Fact(stringResource(Res.string.chart_artist_play_share_redistributed), percent(comparison.turnover))
+                        Txt(stringResource(Res.string.mix_counts, comparison.shared.toString(), number(comparison.playsA).toString(), number(comparison.playsB).toString()), 13, muted = true)
+                        comparison.turnover?.let { Meter(it.toFloat()) }
+                        Txt(stringResource(Res.string.share_help), 12, muted = true)
+                        val scale = comparison.shareMovers.maxOfOrNull { kotlin.math.abs(it.shareChange) } ?: 0.0
+                        comparison.shareMovers.forEach { mover ->
+                            Column(Modifier.fillMaxWidth().clickable {
+                                mover.id?.let { controller.details(Entity(Dimension.Artist, it, mover.name)) }
+                            }.heightIn(min = 48.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Fact(mover.name, "%+.1f".format(mover.shareChange * 100) + stringResource(Res.string.points))
+                                RangeBar(diverging(mover.shareChange, scale), center = true)
+                                Txt("B  ${number(mover.b)}   →   A  ${number(mover.a)}", 12, muted = true)
+                            }
+                        }
                         Rule()
-                        SectionTitle("Artist changes from B to A", Res.drawable.lucide_arrow_left_right)
-                        Fact("Artist play share redistributed", percent(comparison.turnover))
-                        Txt("${comparison.shared} shared artists · ${number(comparison.playsA)} identified plays in A · ${number(comparison.playsB)} in B", 13, muted = true)
-                        comparison.shareMovers.forEach { Fact(it.name, "%+.1f pp of artist plays".format(it.shareChange * 100)) }
+                        Txt(stringResource(Res.string.absolute_time), weight = FontWeight.SemiBold)
                         comparison.changes.forEach { (name, change) ->
                             Txt("$name · ${if (change > 0) "+" else "−"}${duration(kotlin.math.abs(change))}")
                         }
@@ -625,51 +651,51 @@ private fun JourneyScreen(months: List<ListeningMonth>, periods: List<ListeningP
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Segments(listOf(false, true), monthly, { if (it) "Monthly overview" else "Listening periods" }) { monthly = it }
+            val tabs = listOf(stringResource(Res.string.chart_periods), stringResource(Res.string.chart_months))
+            Segments(listOf(false, true), monthly, { tabs[if (it) 1 else 0] }) { monthly = it }
         }
         if (!monthly) item {
             Card(Modifier.fillMaxWidth(), hero = true) {
-                SectionTitle("Listening periods", Res.drawable.lucide_audio_waveform)
-                Txt("Compare artist play shares across four active days at a time. Both alternating-day samples must support a shift. Gaps over 30 days restart the timeline.", 13, muted = true)
-                if (periods.isEmpty()) Txt("At least four days with identified artists are needed within one stretch.")
+                SectionTitle(stringResource(Res.string.chart_listening_periods), Res.drawable.lucide_audio_waveform)
+                if (periods.isEmpty()) Txt(stringResource(Res.string.chart_at_least_four_days_with_identified_artists_are))
                 else {
                     val period = periods[selected]
                     Txt("${period.first} – ${period.last}", 21, weight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        EchoButton("Previous", enabled = selected > 0) { selected-- }
-                        EchoButton("Next", enabled = selected < periods.lastIndex) { selected++ }
-                    }
-                    val timeline = androidx.compose.foundation.lazy.rememberLazyListState()
-                    LaunchedEffect(selected) { timeline.scrollToItem(selected) }
-                    androidx.compose.foundation.lazy.LazyRow(state = timeline, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(periods.size, key = { periods[it].first.toString() }) { i ->
-                            EchoButton(periods[i].first.toString(), selected = i == selected) { selected = i }
+                    Evolution(periods, selected, controller::details) { selected = it }
+                    Fact(stringResource(Res.string.intensity), "%.1f".format(period.plays.toDouble() / period.days))
+                    period.shift?.let { Fact(stringResource(Res.string.boundary), percent(it)) }
+                    period.track?.let { title ->
+                        period.trackId?.let { id ->
+                            ActionRow(title, stringResource(Res.string.lead_track)) { controller.details(Entity(Dimension.Track, id, title)) }
                         }
                     }
-                    Fact("Calendar days spanned", (period.first.daysUntil(period.last) + 1).toString())
-                    Fact("Active days", period.days.toString())
-                    Fact("Identified plays", number(period.plays))
-                    Fact("Effective artists by plays", "%.1f".format(period.effective))
-                    Fact("Observed artists", period.richness.toString())
-                    Fact("Effective artists by time", period.effectiveByTime?.let { "%.1f".format(it) } ?: "No positive duration")
-                    Fact("Common artists by plays (q=2)", "%.1f".format(period.commonByPlays))
-                    Fact("Common artists by time (q=2)", period.commonByTime?.let { "%.1f".format(it) } ?: "No positive duration")
-                    Txt("The q=2 measure gives more weight to frequently heard artists.", 12, muted = true)
-                    Txt("Effective artists counts equally represented artists giving the same diversity. Shares below use identified plays.", 12, muted = true)
-                    period.shift?.let { Fact("Artist share moved across boundary", percent(it)) }
+                    var expanded by remember { mutableStateOf(false) }
+                    EchoButton(stringResource(Res.string.evidence), selected = expanded) { expanded = !expanded }
+                    if (expanded) {
+                        Fact(stringResource(Res.string.chart_calendar_days_spanned), (period.first.daysUntil(period.last) + 1).toString())
+                        Fact(stringResource(Res.string.chart_active_days), period.days.toString())
+                        Fact(stringResource(Res.string.chart_identified_plays), number(period.plays))
+                        Fact(stringResource(Res.string.chart_effective_artists_by_plays), "%.1f".format(period.effective))
+                        Fact(stringResource(Res.string.chart_observed_artists), period.richness.toString())
+                        Fact(stringResource(Res.string.chart_effective_artists_by_time), period.effectiveByTime?.let { "%.1f".format(it) } ?: "No positive duration")
+                        Fact("Common artists by plays (q=2)", "%.1f".format(period.commonByPlays))
+                        Fact("Common artists by time (q=2)", period.commonByTime?.let { "%.1f".format(it) } ?: "No positive duration")
+                        Txt("The q=2 measure gives more weight to frequently heard artists.", 12, muted = true)
+                        Txt("Effective artists counts equally represented artists giving the same diversity. Shares below use identified plays.", 12, muted = true)
+                    }
                     period.artists.forEach { artist ->
                         val share = artist.plays.toDouble() / period.plays
-                        ActionRow(artist.name, "${number(artist.plays)} plays · ${percent(share)}") {
+                        ActionRow(artist.name, stringResource(Res.string.leader_stats, number(artist.plays).toString(), percent(share).toString())) {
                             controller.details(Entity(Dimension.Artist, artist.id, artist.name))
                         }
-                        val history = if (artist.seenBefore) "Heard earlier in selection" else "First observed in selection"
-                        val delta = artist.previousShare?.let { " · %+.1f pp from previous period".format((share - it) * 100) }.orEmpty()
+                        val history = if (artist.seenBefore && artist.previousShare == 0.0) stringResource(Res.string.returned) else if (artist.seenBefore) stringResource(Res.string.chart_heard_earlier_in_selection) else stringResource(Res.string.chart_first_observed_in_selection)
+                        val delta = artist.previousShare?.let { " · %+.1f".format((share - it) * 100) + stringResource(Res.string.points) }.orEmpty()
                         Txt(history + delta, 12, muted = true)
                         Meter(share.toFloat())
                     }
                     val others = period.plays - period.artists.sumOf { it.plays }
-                    if (others > 0) Fact("Other artists", percent(others.toDouble() / period.plays))
-                    period.track?.let { Fact("Most played identified track", it) }
+                    if (others > 0) Fact(stringResource(Res.string.chart_other_artists), percent(others.toDouble() / period.plays))
+
                 }
             }
         }
@@ -677,8 +703,8 @@ private fun JourneyScreen(months: List<ListeningMonth>, periods: List<ListeningP
             Card(Modifier.fillMaxWidth()) {
                 Txt(month.firstDay.toString().substringBeforeLast("-"), 21, weight = FontWeight.SemiBold)
                 Txt("${month.activeDays} active days · ${number(month.identified)} of ${number(month.events)} events with an artist", 13, muted = true)
-                Fact("Effective artists by plays", month.byPlays?.let { "%.1f".format(it) } ?: "Insufficient data")
-                Fact("Effective artists by time", month.byTime?.let { "%.1f".format(it) } ?: "Insufficient data")
+                Fact(stringResource(Res.string.chart_effective_artists_by_plays), month.byPlays?.let { "%.1f".format(it) } ?: "Insufficient data")
+                Fact(stringResource(Res.string.chart_effective_artists_by_time), month.byTime?.let { "%.1f".format(it) } ?: "Insufficient data")
                 Fact("Plays of artists heard in earlier selected months", percent(ratio(month.returningPlays, month.identified)))
                 Rule()
                 val shift = month.turnover

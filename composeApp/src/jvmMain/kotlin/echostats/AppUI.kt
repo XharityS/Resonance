@@ -114,8 +114,8 @@ internal fun EchoApp(
                                         stringResource(Res.string.back), icon = Res.drawable.lucide_arrow_left,
                                         iconOnly = true, onClick = controller::back
                                     )
-                                    Txt(state.route.entity?.name ?: screenLabel(state.route.screen), if (narrow) 32 else 40,
-                                        Modifier.weight(1f), weight = FontWeight.SemiBold, lines = 1)
+                                    Txt(state.route.entity?.name ?: screenLabel(state.route.screen), if (narrow) 26 else 40,
+                                        Modifier.weight(1f), weight = FontWeight.SemiBold, lines = if (narrow) 2 else 1)
                                     if (!automaticRail) periodTools()
                                     EchoButton(stringResource(Res.string.import_data), primary = true,
                                         icon = Res.drawable.lucide_upload, iconOnly = narrow,

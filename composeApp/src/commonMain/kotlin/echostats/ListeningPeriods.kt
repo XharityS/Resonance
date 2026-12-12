@@ -4,7 +4,7 @@ import kotlinx.datetime.*
 
 data class PeriodArtist(val id: String, val name: String, val plays: Long, val previousShare: Double?, val seenBefore: Boolean)
 data class ListeningPeriod(val first: LocalDate, val last: LocalDate, val days: Int, val plays: Long,
-    val artists: List<PeriodArtist>, val track: String?, val effective: Double, val effectiveByTime: Double?, val richness: Int, val commonByPlays: Double, val commonByTime: Double?, val shift: Double?)
+    val artists: List<PeriodArtist>, val track: String?, val effective: Double, val effectiveByTime: Double?, val richness: Int, val commonByPlays: Double, val commonByTime: Double?, val shift: Double?, val trackId: String? = null)
 
 internal fun inverseSimpson(weights: Collection<Long>): Double? {
     val total = weights.sum().toDouble()
@@ -103,10 +103,11 @@ internal class PeriodDetector {
             val leaders = period.artists.entries.sortedByDescending { it.value }.take(4)
                 .map { PeriodArtist(it.key, names.getValue(it.key), it.value,
                     priorMix?.let { prior -> (prior[it.key] ?: 0L).toDouble() / priorTotal }, it.key in seen) }
+            val trackId = period.tracks.maxByOrNull { it.value }?.key
             periods += ListeningPeriod(period.first, period.last, period.days, period.plays, leaders,
-                period.tracks.maxByOrNull { it.value }?.key?.let(titles::getValue),
+                trackId?.let(titles::getValue),
                 effectiveSize(period.artists.values)!!, effectiveSize(period.time.values), period.artists.size,
-                inverseSimpson(period.artists.values)!!, inverseSimpson(period.time.values), change)
+                inverseSimpson(period.artists.values)!!, inverseSimpson(period.time.values), change, trackId)
             priorMix = period.artists
             priorTotal = period.plays
         }

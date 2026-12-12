@@ -23,7 +23,7 @@ internal fun turnover(a: Map<String, Long>, b: Map<String, Long>): Double? {
     return (1.0 - overlap).coerceIn(0.0, 1.0)
 }
 
-data class ArtistShift(val name: String, val shareChange: Double)
+data class ArtistShift(val name: String, val shareChange: Double, val id: String? = null, val a: Long = 0, val b: Long = 0)
 
 data class MixPath(val start: LocalDate, val endpointChange: Double, val totalMovement: Double)
 
@@ -143,9 +143,10 @@ internal fun compareArtists(a: List<Rank>, b: List<Rank>): ArtistComparison {
         val left = current[key]
         val right = prior[key]
         ArtistShift((left ?: requireNotNull(right)).name,
-            (left?.count ?: 0L).toDouble() / playsA - (right?.count ?: 0L).toDouble() / playsB)
+            (left?.count ?: 0L).toDouble() / playsA - (right?.count ?: 0L).toDouble() / playsB, key, left?.count ?: 0L, right?.count ?: 0L)
     }.filter { kotlin.math.abs(it.shareChange) > 1e-10 }
-        .sortedByDescending { kotlin.math.abs(it.shareChange) }.take(4)
+        .sortedByDescending { kotlin.math.abs(it.shareChange) }
+        .let { sorted -> sorted.filter { it.shareChange > 0 }.take(3) + sorted.filter { it.shareChange < 0 }.take(3) }
     return ArtistComparison(turnover(a.associate { it.key to it.count }, b.associate { it.key to it.count }),
         playsA, playsB, current.keys.count { it in prior },
         changes.filter { it.second > 0 }.sortedByDescending { it.second }.take(4) +
