@@ -24,7 +24,7 @@ internal fun openDesktopStore(path: Path?): Store {
                 driver.execute(null, "PRAGMA user_version = " + EchoDatabase.Schema.version, 0)
             }
         }
-        return Store(driver, path)
+        return Store(driver, path, ::openDesktopStore)
     } catch (error: Throwable) {
         driver.close()
         throw error

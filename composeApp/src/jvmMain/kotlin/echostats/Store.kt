@@ -21,8 +21,30 @@ import kotlinx.serialization.json.*
 
 internal enum class DiscoveryScope { None, Artists, All }
 
-internal class Store(private val driver: SqlDriver, private val path: Path? = null) : AutoCloseable {
+internal class Store(internal val driver: SqlDriver, private val path: Path? = null,
+    private val open: ((Path) -> Store)? = null) : AutoCloseable {
     private val worker = Dispatchers.IO.limitedParallelism(1)
+    private val restoreFiles by lazy { RestoreFiles(requireNotNull(path).toAbsolutePath(), requireNotNull(open)) }
+
+    suspend fun previousBackup() = withContext(worker) {
+        if (path == null) null else runCatching { restoreFiles.previous() }.getOrNull()
+    }
+
+    suspend fun stageBackup(source: () -> java.io.InputStream) = withContext(worker) {
+        restoreFiles.stage(driver, source)
+    }
+
+    suspend fun discardBackup(candidate: RestoreCandidate) = withContext(worker) {
+        restoreFiles.remove(candidate.file)
+    }
+
+    suspend fun restore(candidate: RestoreCandidate, beforeCommit: () -> Unit = {}) = withContext(worker) {
+        val context = coroutineContext
+        val result = restoreFiles.activate(driver, candidate, context::ensureActive, beforeCommit)
+        invalidateHistory()
+        result
+    }
+
     private val database = EchoDatabase(driver)
     private val history = database.historyQueries
     private val importer = SpotifyImport()

@@ -334,4 +334,65 @@ class ImportStoreTest {
         assertEquals("\"'@x\"", csvField("@x"))
         assertEquals("\"Море\"", csvField("Море"))
     }
+
+    @Test fun restoreRollsBackInterruptedCopyAndReopens() = runBlocking {
+        temp { root ->
+            val file = root.resolve("extended.json").apply { writeText(fixture("extended.json")) }
+            val live = root.resolve("live.db")
+            val backup = root.resolve("backup.db")
+            openDesktopStore(live).use { store ->
+                store.import(desktopImport(listOf(file)))
+                store.savePreferences(mapOf("theme" to "Dark"))
+                store.backup(backup)
+                store.clear()
+                store.savePreferences(mapOf("theme" to "Light"))
+                assertTrue(store.calendar(Filters(), TimeZone.UTC, 0).isEmpty())
+                assertEquals(0L, store.count(Filters()))
+                val changed = store.stageBackup { backup.inputStream() }
+                changed.file.writeBytes(ByteArray(128))
+                assertFails { store.restore(changed) }
+                store.discardBackup(changed)
+                val candidate = store.stageBackup { backup.inputStream() }
+                assertEquals(3L, candidate.events)
+                assertFailsWith<IllegalStateException> { store.restore(candidate) { error("interrupted") } }
+                assertEquals(0L, store.allCount())
+                assertEquals("Light", store.preferences()["theme"])
+                val recovery = store.restore(candidate)
+                assertEquals(3L, store.count(Filters()))
+                assertEquals(3L, store.calendar(Filters(), TimeZone.UTC, 0).values.sumOf { it.events })
+                openDesktopStore(recovery).use { assertEquals("Light", it.preferences()["theme"]) }
+            }
+            openDesktopStore(live).use {
+                assertEquals(3L, it.allCount())
+                assertEquals("Dark", it.preferences()["theme"])
+            }
+        }
+    }
+
+    @Test fun stagedMigrationAndRejectedBackupsLeaveOriginalIntact() = runBlocking {
+        temp { root ->
+            val old = root.resolve("old.db")
+            openDesktopStore(old).use {
+                val file = root.resolve("extended.json").apply { writeText(fixture("extended.json")) }
+                it.import(desktopImport(listOf(file)))
+                it.driver.execute(null, "DROP TABLE preference", 0)
+                it.driver.execute(null, "PRAGMA user_version=1", 0)
+            }
+            val original = old.readBytes()
+            openDesktopStore(root.resolve("live.db")).use { store ->
+                val candidate = store.stageBackup { old.inputStream() }
+                assertEquals(1, candidate.version)
+                store.restore(candidate)
+                assertContentEquals(original, old.readBytes())
+                for (bytes in listOf(original.copyOf(100), ByteArray(100), original.copyOf().apply { this[63] = 100 })) {
+                    assertFails { store.stageBackup { bytes.inputStream() } }
+                }
+                JdbcSqliteDriver("jdbc:sqlite:" + old).use {
+                    it.execute(null, "DROP TABLE listening_event", 0)
+                }
+                assertFails { store.stageBackup { old.inputStream() } }
+                assertEquals(3L, store.allCount())
+            }
+        }
+    }
 }

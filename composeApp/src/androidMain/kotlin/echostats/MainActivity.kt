@@ -38,7 +38,9 @@ internal fun openAndroidStore(context: Context, name: String): Store {
             db.setForeignKeyConstraintsEnabled(true)
         }
     }
-    return Store(AndroidSqliteDriver(schema, context, name, callback = callback))
+    return Store(AndroidSqliteDriver(schema, context, name, callback = callback), context.getDatabasePath(name).toPath()) {
+        openAndroidStore(context, it.fileName.toString())
+    }
 }
 
 internal class EchoViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +68,9 @@ class MainActivity : ComponentActivity() {
             requireNotNull(contentResolver.openOutputStream(uri, "wt"))
         }
     }
+    private val restoreBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) controller.inspectBackup { requireNotNull(contentResolver.openInputStream(uri)) }
+    }
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.sqlite3")) { uri ->
         if (uri != null) controller.backup(cacheDir.toPath()) {
             requireNotNull(contentResolver.openOutputStream(uri, "wt"))
@@ -87,6 +92,7 @@ class MainActivity : ComponentActivity() {
                 if (csv) saveCsv.launch("resonance-history.csv") else saveHistory.launch("resonance-history.json")
             },
             backup = openBackupPicker,
+            restore = { restoreBackup.launch(arrayOf("*/*")) },
             openLink = { url ->
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                     .onFailure { controller.message(url) }

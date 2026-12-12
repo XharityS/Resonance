@@ -166,3 +166,30 @@ internal fun FilterRow(label: String, content: @Composable RowScope.() -> Unit) 
         }
     }
 }
+@Composable
+internal fun RestoreDialog(state: RestoreState, controller: AppController) {
+    EchoDialog(stringResource(Res.string.restore_title), controller::dismissRestore, 350) {
+        when (state) {
+            RestoreState.Checking -> Txt(stringResource(Res.string.restore_check))
+            RestoreState.Writing -> Txt(stringResource(Res.string.restore_write))
+            is RestoreState.Review -> {
+                val item = state.candidate
+                Fact(stringResource(Res.string.restore_schema), item.version.toString())
+                Fact(stringResource(Res.string.chart_playback_events), number(item.events))
+                Fact(stringResource(Res.string.restore_batches), number(item.batches))
+                Txt(stringResource(Res.string.restore_warning))
+                EchoButton(stringResource(Res.string.cancel), onClick = controller::dismissRestore)
+                EchoButton(stringResource(Res.string.restore_confirm), primary = true, onClick = controller::confirmRestore)
+            }
+            else -> {
+                Txt(stringResource(when (state) {
+                    RestoreState.Done -> Res.string.restore_done
+                    RestoreState.Rejected -> Res.string.restore_rejected
+                    RestoreState.RefreshFailed -> Res.string.restore_refresh
+                    else -> Res.string.restore_failed
+                }))
+                EchoButton(stringResource(Res.string.close), onClick = controller::dismissRestore)
+            }
+        }
+    }
+}

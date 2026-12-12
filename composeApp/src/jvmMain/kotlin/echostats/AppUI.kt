@@ -21,6 +21,7 @@ internal data class DocumentActions(
     val import: (directory: Boolean) -> Unit,
     val export: (Filters, Boolean) -> Unit,
     val backup: (() -> Unit)?,
+    val restore: () -> Unit,
     val openLink: (String) -> Unit
 )
 
@@ -170,6 +171,7 @@ internal fun EchoApp(
                 }
             }
         }
+        state.restore?.let { RestoreDialog(it, controller) }
         if (state.importing != ImportStage.Closed) ImportWizard(state.importing, controller, actions.import, prefs)
         if (editPeriod) RangeDialog(state.dateRange, { editPeriod = false }) {
             controller.custom(it)

@@ -95,6 +95,13 @@ private fun runDesktop() = application {
                     export = { filters, csv ->
                         chooseDestination(window, if (csv) "resonance-history.csv" else "resonance-history.json")?.let { current.export(it, filters, csv) }
                     },
+                    restore = {
+                        val picker = JFileChooser()
+                        if (picker.showOpenDialog(window) == JFileChooser.APPROVE_OPTION) {
+                            val file = picker.selectedFile.toPath()
+                            current.inspectBackup { Files.newInputStream(file) }
+                        }
+                    },
                     backup = { chooseDestination(window, "resonance-backup.db")?.let(current::backup) },
                     openLink = { openLink(it, current) }
                 )

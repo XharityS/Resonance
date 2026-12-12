@@ -142,4 +142,16 @@
     <string name="short_minutes">%1$s мин</string>
     <string name="chart_peak">Пик · %1$s</string>
     <string name="streak_today">Текущая серия</string>
+    <string name="restore_title">Восстановить из копии</string>
+    <string name="restore_check">Проверяем целостность и совместимость базы…</string>
+    <string name="restore_write">Сохраняем резервную копию и восстанавливаем данные…</string>
+    <string name="restore_schema">Версия схемы</string>
+    <string name="restore_batches">Импорты</string>
+    <string name="restore_warning">Вся история, импорты и настройки будут заменены. Перед этим сохраним локальную копию текущей базы.</string>
+    <string name="restore_confirm">Заменить текущие данные</string>
+    <string name="restore_done">Готово. Чтобы вернуть прежние данные, откройте настройки и выберите сохранённую копию.</string>
+    <string name="restore_rejected">Не удалось прочитать или проверить копию. Проверьте файл, свободное место и версию схемы. Данные не изменены.</string>
+    <string name="restore_failed">Сбой восстановления. Проверьте доступ и свободное место перед повторной попыткой.</string>
+    <string name="restore_refresh">Данные записаны. Перезапустите Resonance для обновления библиотеки.</string>
+    <string name="recovery_review">Проверить предыдущую базу</string>
 </resources>

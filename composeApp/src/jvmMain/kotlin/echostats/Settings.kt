@@ -81,6 +81,10 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
                 FilterRow("Export the complete history") {
                     EchoButton("Save JSON") { actions.export(Filters(), false) }
                 }
+                EchoButton(stringResource(Res.string.restore_title), onClick = actions.restore)
+                state.recovery?.let { path ->
+                    EchoButton(stringResource(Res.string.recovery_review)) { controller.inspectBackup { java.nio.file.Files.newInputStream(path) } }
+                }
                 actions.backup?.let { backup ->
                     FilterRow("Back up the application’s SQLite database") { EchoButton("Save backup", onClick = backup) }
                 }

@@ -142,4 +142,16 @@
     <string name="short_minutes">%1$s min</string>
     <string name="chart_peak">Peak · %1$s</string>
     <string name="streak_today">Current streak</string>
+    <string name="restore_title">Restore backup</string>
+    <string name="restore_check">Checking database integrity and compatibility…</string>
+    <string name="restore_write">Saving a recovery copy and restoring data…</string>
+    <string name="restore_schema">Backup schema</string>
+    <string name="restore_batches">Imports</string>
+    <string name="restore_warning">This replaces all listening history, imports and settings. A local recovery copy will be saved first.</string>
+    <string name="restore_confirm">Replace current data</string>
+    <string name="restore_done">Backup restored. To return to the previous data, open Settings and review the recovery copy.</string>
+    <string name="restore_rejected">Cannot read or validate this backup. Check the file, available space and schema version. No changes were made.</string>
+    <string name="restore_failed">Restoration failed. Check free space and permissions before retrying.</string>
+    <string name="restore_refresh">Data committed. Restart Resonance to refresh the library.</string>
+    <string name="recovery_review">Review previous database</string>
 </resources>

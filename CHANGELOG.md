@@ -8,6 +8,9 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ## [Unreleased]
 
+### Added
+- Review and restore a SQLite backup in Settings. Resonance validates a staged copy and saves a recovery database before replacing application data in a transaction.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

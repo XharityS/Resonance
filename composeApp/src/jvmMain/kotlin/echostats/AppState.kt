@@ -91,6 +91,8 @@ internal data class AppState(
     val library: Load<LibraryState> = Load.Loading,
     val importing: ImportStage = ImportStage.Closed,
     val revision: Int = 0,
+    val restore: RestoreState? = null,
+    val recovery: Path? = null,
     val message: String? = null
 ) {
     val route get() = routes.last()
@@ -108,12 +110,58 @@ internal class AppController(private val store: Store, private val scope: Corout
     private var importJob: Job? = null
     private var dataJob: Job? = null
     private var importOperationId = 0
+    fun inspectBackup(input: () -> java.io.InputStream) {
+        if (dataJob?.isActive == true || importJob?.isActive == true || state.value.restore != null) return
+        mutable.update { it.copy(restore = RestoreState.Checking) }
+        dataJob = scope.launch {
+            try {
+                val candidate = store.stageBackup(input)
+                mutable.update { it.copy(restore = RestoreState.Review(candidate)) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                mutable.update { it.copy(restore = RestoreState.Rejected) }
+            }
+        }
+    }
+
+    fun dismissRestore() {
+        val current = state.value.restore
+        if (current == RestoreState.Checking || current == RestoreState.Writing) return
+        if (current is RestoreState.Review) scope.launch { store.discardBackup(current.candidate) }
+        mutable.update { it.copy(restore = null) }
+    }
+
+    fun confirmRestore() {
+        val candidate = (state.value.restore as? RestoreState.Review)?.candidate ?: return
+        mutable.update { it.copy(restore = RestoreState.Writing) }
+        dataJob = scope.launch {
+            try {
+                val recovery = store.restore(candidate)
+                mutable.update { AppState(revision = it.revision + 1, restore = RestoreState.Writing, recovery = recovery) }
+                try {
+                    val prefs = Preferences.read(store.preferences())
+                    mutable.update { it.copy(preferences = prefs, period = prefs.defaultPeriod, filters = Filters(minimumMs = prefs.minimumMs)) }
+                    reload()
+                    mutable.update { it.copy(restore = RestoreState.Done) }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    mutable.update { it.copy(restore = RestoreState.RefreshFailed) }
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                store.discardBackup(candidate)
+                mutable.update { it.copy(restore = RestoreState.Failed) }
+            }
+        }
+    }
+
 
     init {
         scope.launch {
             try {
                 val p = Preferences.read(store.preferences())
-                mutable.update { it.copy(preferences = p, period = p.defaultPeriod, filters = Filters(minimumMs = p.minimumMs)) }
+                val previous = store.previousBackup()
+                mutable.update { it.copy(recovery = previous, preferences = p, period = p.defaultPeriod, filters = Filters(minimumMs = p.minimumMs)) }
                 reload()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -160,6 +208,7 @@ internal class AppController(private val store: Store, private val scope: Corout
     }
 
     fun preferences(preferences: Preferences) {
+        if (state.value.restore != null) return
         mutable.update {
             it.copy(preferences = preferences, filters = if (it.preferences.minimumMs != preferences.minimumMs)
                 it.filters.copy(minimumMs = preferences.minimumMs) else it.filters)
@@ -175,7 +224,7 @@ internal class AppController(private val store: Store, private val scope: Corout
     }
 
     fun message(text: String?) = mutable.update { it.copy(message = text) }
-    fun showImport() = mutable.update { it.copy(importing = ImportStage.Select) }
+    fun showImport() = mutable.update { if (it.restore == null) it.copy(importing = ImportStage.Select) else it }
 
     fun closeImport() {
         importOperationId++
@@ -202,6 +251,7 @@ internal class AppController(private val store: Store, private val scope: Corout
     }
 
     private fun startImportOperation(writing: Boolean, target: Long, operation: suspend ((Long) -> Unit) -> ImportStage) {
+        if (state.value.restore != null) return
         importJob?.cancel()
         val operationId = ++importOperationId
         val initial = ImportStage.Reading(writing, operationId, target = target)
@@ -264,6 +314,7 @@ internal class AppController(private val store: Store, private val scope: Corout
     fun recalculate() = mutable.update { it.copy(revision = it.revision + 1) }
 
     private fun dataOperation(success: String, action: suspend () -> Unit) {
+        if (state.value.restore != null) return
         if (dataJob?.isActive == true) return
         message("Working…")
         dataJob = scope.launch {

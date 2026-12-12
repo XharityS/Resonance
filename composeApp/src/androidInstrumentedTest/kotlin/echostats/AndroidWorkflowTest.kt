@@ -63,6 +63,10 @@ class AndroidWorkflowTest {
             openAndroidStore(context, database).use { store ->
                 assertEquals(5L, store.import(selection(folder)).added)
                 store.backup(folder.toPath(), backup::outputStream)
+                store.clear()
+                val copy = store.restore(store.stageBackup(backup::inputStream))
+                assertEquals(5L, store.allCount())
+                context.deleteDatabase(copy.fileName.toString())
             }
             SQLiteDatabase.openDatabase(backup.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
                 db.rawQuery("SELECT count(*) FROM listening_event", null).use { cursor ->
