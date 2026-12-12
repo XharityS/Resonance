@@ -46,7 +46,7 @@ data class Discovery(val dimension: Dimension, val key: String, val name: String
 data class Rank(
     val key: String, val name: String, val subtitle: String?, val ms: Long, val count: Long,
     val first: Long, val last: Long, val tracks: Int, val skipRate: Double?,
-    val activeDays: Int, val shuffleRate: Double?, val offlineRate: Double?
+    val activeDays: Int, val shuffleRate: Double?, val offlineRate: Double?, val longestRun: Int = 0
 )
 
 data class Session(
@@ -134,6 +134,7 @@ fun diversity(counts: List<Long>): Double? {
 }
 
 private class RankCounter(val name: String, val subtitle: String?, val first: Long, val trackWindows: Boolean) {
+    var longestRun = 0
     val counter = Counter()
     val tracks = hashSetOf<String>()
     var activeDays = 0
@@ -156,7 +157,7 @@ private class RankCounter(val name: String, val subtitle: String?, val first: Lo
     }
 
     fun rank(key: String) = Rank(key, name, subtitle, counter.ms, counter.count, first, last,
-        tracks.size, counter.skipRate, activeDays, counter.shuffleRate, counter.offlineRate)
+        tracks.size, counter.skipRate, activeDays, counter.shuffleRate, counter.offlineRate, longestRun)
 }
 
 private class SessionCounter(event: ListeningEvent) {
@@ -269,6 +270,7 @@ internal class Analytics(
             else -> 1
         }
         lastTrack = event.trackId
+        if (includeInterest) ranks.getValue(Dimension.Track)[event.trackId]?.let { it.longestRun = maxOf(it.longestRun, consecutive) }
         longestRepeat = maxOf(longestRepeat, consecutive)
 
         val newSession = session == null || boundaries.startsSession(event.timestamp)

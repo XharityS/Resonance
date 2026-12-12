@@ -120,4 +120,6 @@
     <string name="cal_transitions">Listening order</string>
     <string name="cal_period">Explore period</string>
     <string name="cal_year">Year</string>
+    <string name="observed_days_only">Recorded days in the selection, grouped for longer histories.</string>
+    <string name="csv_export">Export filtered CSV</string>
 </resources>

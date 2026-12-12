@@ -25,7 +25,10 @@ internal fun Evolution(periods: List<ListeningPeriod>, selected: Int, open: (Ent
             .sortedByDescending { it.first().id in dominant }.take(3).map { it.first() }
     }
     val colors = Echo.current
-    val palette = listOf(colors.accent, Color(0xff649dc1), Color(0xffd69a58), colors.line)
+    val swatches = listOf(Color(0xff368b70), Color(0xff609ccd), Color(0xffd69a58),
+        Color(0xffa680c4), Color(0xffc46073), Color(0xff8c9940), Color(0xff48abaf))
+    val slots = remember(leaders) { artistSlots(leaders.map { it.id }, swatches.size) }
+    val palette = leaders.map { swatches[slots.getValue(it.id)] } + colors.line
     val peak = page.maxOf { it.plays.toDouble() / it.days }
     val label = stringResource(Res.string.mix)
     Txt(label, 14)

@@ -34,4 +34,18 @@ class CalendarTest {
         assertEquals(1, days[1].tracks)
         assertEquals(60000L, days[1].ms)
     }
+    @Test fun shareUsesWholeSelectionBeforeDividing() {
+        val scope = (0..120).map { Point(it.toString(), if (it == 0) 300 else 100, 1) }
+        val series = entitySeries(listOf(scope.first()), scope, true)
+        assertEquals(7500L, series.first().ms)
+        assertEquals(0L, series.last().ms)
+        assertTrue(entitySeries(emptyList(), listOf(Point("x", 0, 1)), true).isEmpty())
+    }
+
+    @Test fun colorsResolveCollisionsRegardlessOfOrder() {
+        val ids = listOf("Aa", "BB", "Artist")
+        val slots = artistSlots(ids, 7)
+        assertEquals(slots, artistSlots(ids.reversed(), 7))
+        assertEquals(3, slots.values.distinct().size)
+    }
 }

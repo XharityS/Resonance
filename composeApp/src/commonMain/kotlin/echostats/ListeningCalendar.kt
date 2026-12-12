@@ -70,3 +70,29 @@ internal fun calendarWeeks(first: LocalDate, until: LocalDate): List<List<LocalD
         }
     }
 }
+
+// Sum numerators and denominators before division. SeriesChart must not sum percentages.
+internal fun entitySeries(entity: List<Point>, scope: List<Point>, share: Boolean): List<Point> {
+    val observed = entity.associateBy { it.label }
+    val step = (scope.size + 119) / 120
+    return scope.chunked(step.coerceAtLeast(1)).mapNotNull { group ->
+        val label = if (group.size == 1) group.first().label else "${group.first().label} – ${group.last().label}"
+        val ms = group.sumOf { observed[it.label]?.ms ?: 0L }
+        val count = group.sumOf { observed[it.label]?.count ?: 0L }
+        if (!share) Point(label, ms, count) else {
+            val fraction = ratio(ms, group.sumOf { it.ms }) ?: return@mapNotNull null
+            Point(label, kotlin.math.round(fraction * 10_000).toLong(), count)
+        }
+    }
+}
+
+internal fun artistSlots(ids: List<String>, size: Int): Map<String, Int> {
+    require(ids.size <= size)
+    val result = mutableMapOf<String, Int>()
+    for (id in ids.sorted()) {
+        var slot = id.hashCode().mod(size)
+        while (slot in result.values) slot = (slot + 1) % size
+        result[id] = slot
+    }
+    return result
+}

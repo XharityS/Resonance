@@ -120,4 +120,6 @@
     <string name="cal_transitions">Порядок прослушивания</string>
     <string name="cal_period">Открыть период</string>
     <string name="cal_year">Год</string>
+    <string name="observed_days_only">Дни с записями в выборке. Длинные серии сгруппированы.</string>
+    <string name="csv_export">Экспорт выборки в CSV</string>
 </resources>

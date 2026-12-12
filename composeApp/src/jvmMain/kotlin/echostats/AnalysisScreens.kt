@@ -246,6 +246,22 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
     val prefs = state.preferences
     val query = state.query()
     val history = loadData(query, state.revision) { controller.recentPlayback(query) }
+    val base = state.query(entity = null).let { filters ->
+        when (entity.dimension) {
+            Dimension.Artist -> filters.copy(artist = null)
+            Dimension.Track -> filters.copy(track = null)
+            Dimension.Album -> filters.copy(album = null)
+            Dimension.Device -> filters.copy(device = null)
+        }
+    }
+    val context = loadData(base, query, prefs.zone, prefs.gapMinutes, state.revision) {
+        val scope = controller.dashboard(base, null, prefs, state.today, state.revision,
+            interest = entity.dimension == Dimension.Artist || entity.dimension == Dimension.Track).current
+        val run = if (entity.dimension == Dimension.Track) scope.ranks(Dimension.Track).find { it.key == entity.key }?.longestRun else null
+        Triple(scope, entitySeries(s.timeline, scope.timeline, false) to entitySeries(s.timeline, scope.timeline, true), run)
+    }
+    val comparison = (context as? Load.Data)?.value
+    val scope = comparison?.first
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(13.dp),
         contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -255,6 +271,12 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
                     Txt(duration(s.ms), if (wide) 48 else 36, numeric = true, weight = FontWeight.Medium)
                     delta(s.ms, data.previous?.ms)?.let { Txt(it, 12, muted = true) }
                     Txt("${number(s.count)} events · ${s.ranks(Dimension.Track).size} tracks · ${s.ranks(Dimension.Album).size} albums")
+                    Fact(stringResource(Res.string.qualified), number(s.qualified))
+                    Fact(stringResource(Res.string.chart_active_days), number(s.timeline.size.toLong()))
+                    scope?.let {
+                        Fact(stringResource(Res.string.cal_share), percent(ratio(s.ms, it.ms)))
+                        Fact(stringResource(Res.string.cal_event_share), percent(ratio(s.count, it.count)))
+                    }
                     s.ranks(entity.dimension).firstOrNull()?.let { rank ->
                         Txt("First in selection · ${stamp(rank.first, prefs)}", 12, muted = true)
                         Txt("Most recent · ${stamp(rank.last, prefs)}", 12, muted = true)
@@ -270,7 +292,37 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
             }, second = { modifier ->
                 Card(modifier) {
                     SectionTitle("Daily playback", Res.drawable.lucide_activity)
-                    SeriesChart(s.timeline, false, valueLabel = ::duration)
+                    when (context) {
+                        Load.Loading -> Loading()
+                        is Load.Failed -> Failure(context.message)
+                        is Load.Data -> {
+                            var mode by remember { mutableStateOf(0) }
+                            val labels = listOf(stringResource(Res.string.total_time), stringResource(Res.string.chart_playback_events),
+                                stringResource(Res.string.cal_share))
+                            EchoMenu(labels[mode], labels.indices.toList(), { labels[it] }) { mode = it }
+                            val series = context.value.second
+                            SeriesChart(if (mode == 2) series.second else series.first, mode == 1) {
+                                when (mode) {
+                                    0 -> duration(it)
+                                    1 -> number(it)
+                                    else -> percent(it / 10000.0)
+                                }
+                            }
+                            Txt(stringResource(Res.string.observed_days_only), 12, muted = true)
+                        }
+                    }
+                    val interests = if (entity.dimension == Dimension.Artist) scope?.phases else scope?.obsessions
+                    if (entity.dimension == Dimension.Artist || entity.dimension == Dimension.Track) {
+                        interests?.find { it.key == entity.key }?.let { phase ->
+                            ActionRow("${phase.first} – ${phase.last}", stringResource(Res.string.cal_baseline,
+                                percent(phase.share), percent(phase.baseline))) { controller.calendarDay(phase.first) }
+                            phase.returnStart?.let { Txt(stringResource(Res.string.cal_return, it.toString()), 13) }
+                        }
+                    }
+                    comparison?.third?.let { Fact(stringResource(Res.string.chart_longest_consecutive_track_run), number(it.toLong())) }
+                    s.timeline.lastOrNull()?.let { point ->
+                        EchoButton(stringResource(Res.string.cal_range)) { controller.calendarDay(LocalDate.parse(point.label)) }
+                    }
                 }
             })
         }
@@ -291,6 +343,12 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
                 TopRanks("Top tracks", s, Dimension.Track, controller, Modifier.fillMaxWidth())
             }
         }
+        if (entity.dimension == Dimension.Track || entity.dimension == Dimension.Album) item {
+            TopRanks(stringResource(Res.string.artists), s, Dimension.Artist, controller, Modifier.fillMaxWidth())
+        }
+        if (entity.dimension == Dimension.Track && s.ranks(Dimension.Album).isNotEmpty()) item {
+            TopRanks(stringResource(Res.string.albums), s, Dimension.Album, controller, Modifier.fillMaxWidth())
+        }
         if (entity.dimension == Dimension.Artist) item {
             TopRanks("Top albums", s, Dimension.Album, controller, Modifier.fillMaxWidth())
         }
@@ -299,7 +357,9 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
                 SectionTitle("Recent playback", Res.drawable.lucide_history)
                 val page = (history as? Load.Data)?.value
                 page?.forEach { event ->
-                    Txt("${stamp(event.timestamp, prefs)} · ${event.title ?: "Unknown"} · ${duration(event.playedMs)}", 13)
+                    ActionRow(event.title ?: "—", "${stamp(event.timestamp, prefs)} · ${duration(event.playedMs)}") {
+                        controller.calendarDay(event.date(prefs.timeZone))
+                    }
                 }
                 EchoButton("Open filtered history") {
                     controller.filters(state.filters.withEntity(entity.dimension, entity.key))
@@ -661,7 +721,12 @@ private fun JourneyScreen(months: List<ListeningMonth>, periods: List<ListeningP
                 else {
                     val period = periods[selected]
                     Txt("${period.first} – ${period.last}", 21, weight = FontWeight.SemiBold)
+                    if (periods.size > 8) {
+                        val pages = remember(periods) { periods.indices.step(8).toList() }
+                        EchoMenu("${selected + 1} / ${periods.size}", pages, { periods[it].first.toString() }) { selected = it }
+                    }
                     Evolution(periods, selected, controller::details) { selected = it }
+                    EchoButton(stringResource(Res.string.cal_range)) { controller.calendarDay(period.first) }
                     Fact(stringResource(Res.string.intensity), "%.1f".format(period.plays.toDouble() / period.days))
                     period.shift?.let { Fact(stringResource(Res.string.boundary), percent(it)) }
                     period.track?.let { title ->
