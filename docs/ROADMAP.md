@@ -29,17 +29,20 @@ The application currently provides a subset of the full Resonance specification.
 - [x] Circular end-hour concentration by event count or reported duration.
 - [x] Reconstruct sessions across overlapping playback intervals in the filtered history.
 
-## Proposed 0.4.0-beta.1
+## 0.4.0 — completed milestone and remaining verification
 
 - [x] Add selectable period bands, artist shares, signed comparisons and dated interest windows.
 - [ ] Verify keyboard and screen reader behavior, finish Russian copy and check long labels on physical Android hardware.
-- [ ] Check Windows and macOS rendering and profile scrolling with multi-year imports before release.
+- [ ] Check Windows and macOS rendering and profile scrolling with multi-year imports before wider distribution.
 
-### 0.4 development branch
+### 0.4.0 delivered features
 
 - [x] Local listening calendar, daily dashboard and date navigation.
 - [x] Entity shares, contextual track runs and Journey page jumps.
 - [x] Filtered CSV and library coverage checks.
+
+### 0.4.1 — next development milestone
+
 - [ ] Validate backup restoration and rollback before exposing a replace action.
 - [ ] Complete Russian localization and accessibility checks. Verify Android
   document providers and performance on low-memory devices.

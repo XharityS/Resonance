@@ -1,6 +1,6 @@
 # Resonance
 
-**Desktop and Android · 0.4 development branch**
+**Desktop and Android · 0.4.0**
 
 Resonance is a local music analytics application for Spotify listening history. Import an export, explore listening time and patterns, and compare any two date ranges. The application stores history in SQLite on your device.
 

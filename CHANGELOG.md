@@ -8,6 +8,8 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
 ### Added
 - Explore listening periods on a date-scaled artist chart and open leading tracks or artists.
 - Explore filtered listening by local date with a yearly heatmap, compact month view and daily details.
@@ -24,7 +26,7 @@ Dates below reflect repository history, not published release dates. Versions be
 - Add an optional R8 and resource-shrunk Android release build for performance testing.
 
 ### Changed
-- Renamed the application to Resonance, retaining access to existing databases and Android installations.
+- Renamed the application to Resonance, retaining access to existing databases and Android installations. Native desktop package names changed; an existing desktop installation may require manual replacement.
 - Artist phases and track obsessions show sustained above-baseline runs, their underlying plays and the most recent recurrence.
 - Replaced Wrapped slides with Listening journey, a monthly view of effective artist counts, returning plays and changes in artist mix. Compare now reports artist share turnover alongside time differences.
 - Reuse recent analytical summaries and the current History result count. Read only the playback fields and discovery dimensions required by each summary.
@@ -93,7 +95,6 @@ Dates below reflect repository history, not published release dates. Versions be
 - Initial parser, storage, analytics and synthetic performance tests.
 - Project architecture, design system, analytics, import format and database documentation.
 
-[Unreleased]: https://github.com/XharityS/Resonance/compare/c7ad0292...main
 [0.3.0-beta.1]: https://github.com/XharityS/Resonance/compare/25218cab...c7ad0292
 [0.2.0]: https://github.com/XharityS/Resonance/compare/d283a65d...25218cab
 [0.1.2]: https://github.com/XharityS/Resonance/compare/83757d16...d283a65d
