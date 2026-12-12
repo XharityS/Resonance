@@ -227,4 +227,10 @@
     <string name="sort_first">Первое прослушивание</string>
     <string name="sort_last">Последнее прослушивание</string>
     <string name="sort_name">Название</string>
+    <string name="local_count">Событий в локальной базе · %1$s</string>
+    <string name="count_events">Событий · %1$s</string>
+    <string name="count_tracks">Треков · %1$s</string>
+    <string name="count_days">Активных дней · %1$s</string>
+    <string name="catalog_selection">В выборке</string>
+    <string name="catalog_matches">Результаты поиска</string>
 </resources>

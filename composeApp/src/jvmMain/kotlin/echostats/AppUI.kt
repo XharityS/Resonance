@@ -238,13 +238,15 @@ internal fun stamp(ms: Long, prefs: Preferences): String {
 
 @Composable
 internal fun <T> loadData(vararg keys: Any?, load: suspend () -> T): Load<T> {
-    val result = produceState<Load<T>>(Load.Loading, *keys) {
-        value = Load.Loading
+    // produceState retains its previous value until the next effect runs.
+    // A changed selection must never render with the previous selection's data.
+    val result = remember(*keys) { mutableStateOf<Load<T>>(Load.Loading) }
+    LaunchedEffect(result) {
         try {
-            value = Load.Data(load())
+            result.value = Load.Data(load())
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            value = Load.Failed("Could not load this selection from the local database.")
+            result.value = Load.Failed("Could not load this selection from the local database.")
         }
     }
     return result.value

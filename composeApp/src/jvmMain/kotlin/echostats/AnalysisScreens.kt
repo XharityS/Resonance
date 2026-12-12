@@ -154,7 +154,7 @@ private fun RankDetails(rank: Rank, dimension: Dimension, controller: AppControl
         }
         Column(horizontalAlignment = Alignment.End) {
             Txt(duration(rank.ms), 13, weight = FontWeight.SemiBold, numeric = true)
-            Txt("${number(rank.count)} events", 11, muted = true)
+            Txt(stringResource(Res.string.count_events, number(rank.count)), 11, muted = true)
         }
     }
 }
@@ -230,7 +230,7 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
                     }, size = 24.dp, color = Echo.current.accent)
                     Column {
                         Txt(number(rows.size.toLong()), 28, weight = FontWeight.SemiBold, numeric = true)
-                        Txt(if (applied.isEmpty()) "${dimension.name.lowercase()}s in selection" else "matching ${dimension.name.lowercase()}s",
+                        Txt(stringResource(if (applied.isEmpty()) Res.string.catalog_selection else Res.string.catalog_matches),
                             13, muted = true)
                     }
                 }
@@ -241,8 +241,8 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
                         Sort.Qualified -> stringResource(Res.string.qualified) + " · " + number(rank.qualified)
                         Sort.First -> stamp(rank.first, prefs)
                         Sort.Last -> stamp(rank.last, prefs)
-                        Sort.Unique -> "${rank.tracks} tracks"
-                        Sort.Frequency -> "${rank.activeDays} active days"
+                        Sort.Unique -> stringResource(Res.string.count_tracks, rank.tracks.toString())
+                        Sort.Frequency -> stringResource(Res.string.count_days, rank.activeDays.toString())
                         else -> null
                     }
                     val metadata = if (detail == null) rank.subtitle else rank.subtitle?.let { "$detail · $it" } ?: detail

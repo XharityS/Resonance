@@ -18,6 +18,9 @@ Dates below reflect repository history, not published release dates. Versions be
 - Keep Journey artist colors consistent across pages of the selection and show the breakdown next to the chart on wide screens.
 - Scale catalog bars by the selected numeric ranking measure.
 
+### Fixed
+- Clear stale analysis results immediately when changing selections to prevent mismatched Journey pages during navigation.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

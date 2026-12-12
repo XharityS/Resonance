@@ -73,7 +73,7 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
         item {
             Card(Modifier.fillMaxWidth()) {
                 SectionTitle(stringResource(Res.string.data_title), Res.drawable.lucide_folder_open)
-                Txt("${library?.let { number(it.count) } ?: "—"} playback events in the local database.", muted = true)
+                Txt(stringResource(Res.string.local_count, library?.let { number(it.count) } ?: "—"), muted = true)
                 FilterRow(stringResource(Res.string.history_source)) { EchoButton(stringResource(Res.string.import_action), onClick = controller::showImport) }
                 var inspect by remember { mutableStateOf(false) }
                 EchoButton(stringResource(Res.string.quality), selected = inspect) { inspect = !inspect }
