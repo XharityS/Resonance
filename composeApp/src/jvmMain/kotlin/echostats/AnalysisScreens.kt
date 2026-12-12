@@ -350,6 +350,20 @@ private fun EntityScreen(entity: Entity, data: Dashboard, state: AppState, contr
             TopRanks(stringResource(Res.string.albums), s, Dimension.Album, controller, Modifier.fillMaxWidth())
         }
         if (entity.dimension == Dimension.Artist) item {
+            val links = scope?.sequence?.links.orEmpty().filter { it.fromId == entity.key || it.toId == entity.key }
+            if (links.isNotEmpty()) Card(Modifier.fillMaxWidth()) {
+                SectionTitle(stringResource(Res.string.cal_transitions), Res.drawable.lucide_arrow_left_right)
+                Txt(stringResource(Res.string.links_help), 12, muted = true)
+                for (link in links) {
+                    val outgoing = link.fromId == entity.key
+                    ActionRow("${link.from} → ${link.to}", "${link.count} / ${link.outgoing} · ${percent(ratio(link.count.toLong(), link.outgoing.toLong()))}") {
+                        controller.details(Entity(Dimension.Artist, if (outgoing) link.toId else link.fromId,
+                            if (outgoing) link.to else link.from))
+                    }
+                }
+            }
+        }
+        if (entity.dimension == Dimension.Artist) item {
             TopRanks("Top albums", s, Dimension.Album, controller, Modifier.fillMaxWidth())
         }
         item {

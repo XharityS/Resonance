@@ -3,7 +3,7 @@ package echostats
 /** A directed pair within the recent eligible transitions of the filtered stream. */
 data class ArtistLink(
     val from: String, val to: String, val count: Int, val sessions: Int,
-    val outgoing: Int, val incoming: Int
+    val outgoing: Int, val incoming: Int, val fromId: String = from, val toId: String = to
 )
 
 data class ArtistSequence(val eligible: Long, val sampled: Int, val links: List<ArtistLink>)
@@ -65,7 +65,7 @@ internal class ArtistTransitions(private val capacity: Int = 4096) {
             .take(6).map { (pair, support) ->
                 val (from, to) = pair
                 ArtistLink(names.getValue(from), names.getValue(to), support.count, support.sessions,
-                    outgoing.getValue(from), incoming.getValue(to))
+                    outgoing.getValue(from), incoming.getValue(to), from, to)
             }
         return ArtistSequence(eligible, edges.size, links)
     }

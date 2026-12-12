@@ -36,7 +36,7 @@ private fun databasePath(): Path {
             ?: user.resolve(".local/share")
     }
     val current = base.resolve("Resonance/history.db")
-    val legacy = base.resolve("EchoStats/history.db")
+    val legacy = base.resolve("EchoStats/history.db") // Compatibility with pre-rename installs.
     return if (java.nio.file.Files.exists(legacy) && java.nio.file.Files.notExists(current)) legacy else current
 }
 

@@ -130,4 +130,11 @@
     <string name="quality_skip">Known skip flag</string>
     <string name="quality_shuffle">Known shuffle flag</string>
     <string name="quality_batch">%1$s files · %2$s invalid records · %3$s malformed files</string>
+    <string name="prior_year">Previous year</string>
+    <string name="following_year">Next year</string>
+    <string name="prior_month">Previous month</string>
+    <string name="following_month">Next month</string>
+    <string name="prior_day">Previous day</string>
+    <string name="following_day">Next day</string>
+    <string name="day_hour">Reported time by hour</string>
 </resources>

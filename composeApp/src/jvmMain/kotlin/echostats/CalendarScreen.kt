@@ -66,11 +66,11 @@ private fun CalendarBody(days: Map<LocalDate, DailyRecord>, state: AppState, con
         item {
             Card(Modifier.fillMaxWidth()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EchoButton("‹", enabled = year > first.year) { pick(date.minus(1, DateTimeUnit.YEAR)) }
+                    CalendarArrow("‹", stringResource(Res.string.prior_year), enabled = year > first.year) { pick(date.minus(1, DateTimeUnit.YEAR)) }
                     EchoMenu(year.toString(), (last.year downTo first.year).toList(), Int::toString) {
                         pick(date.plus(it - year, DateTimeUnit.YEAR))
                     }
-                    EchoButton("›", enabled = year < last.year) { pick(date.plus(1, DateTimeUnit.YEAR)) }
+                    CalendarArrow("›", stringResource(Res.string.following_year), enabled = year < last.year) { pick(date.plus(1, DateTimeUnit.YEAR)) }
                     EchoMenu(metrics[metric], metrics.indices.toList(), { metrics[it] }) { metric = it }
                     EchoButton(stringResource(Res.string.latest_day)) { pick(last) }
                 }
@@ -128,11 +128,11 @@ private fun CalendarBody(days: Map<LocalDate, DailyRecord>, state: AppState, con
                             val month = LocalDate(year, date.month, 1)
                             val end = month.plus(1, DateTimeUnit.MONTH)
                             Row {
-                                EchoButton("‹", enabled = month > first) { pick(month.minus(1, DateTimeUnit.DAY)) }
+                                CalendarArrow("‹", stringResource(Res.string.prior_month), enabled = month > first) { pick(month.minus(1, DateTimeUnit.DAY)) }
                                 EchoMenu(months[date.month.ordinal], months.indices.toList(), { months[it] }) {
                                     pick(LocalDate(year, it + 1, 1))
                                 }
-                                EchoButton("›", enabled = end <= last) { pick(end) }
+                                CalendarArrow("›", stringResource(Res.string.following_month), enabled = end <= last) { pick(end) }
                             }
                             Row { weekdays.forEach { Box(Modifier.width(cell), contentAlignment = Alignment.Center) { Txt(it, 12) } } }
                             calendarWeeks(month, end).forEach { week -> Row { week.forEach { tile(it) } } }
@@ -151,9 +151,9 @@ private fun CalendarBody(days: Map<LocalDate, DailyRecord>, state: AppState, con
         item {
             Card(Modifier.fillMaxWidth(), hero = true) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EchoButton("‹", enabled = date > first) { pick(date.minus(1, DateTimeUnit.DAY)) }
+                    CalendarArrow("‹", stringResource(Res.string.prior_day), enabled = date > first) { pick(date.minus(1, DateTimeUnit.DAY)) }
                     Txt(date.toString(), 16, Modifier.padding(vertical = 12.dp))
-                    EchoButton("›", enabled = date < last) { pick(date.plus(1, DateTimeUnit.DAY)) }
+                    CalendarArrow("›", stringResource(Res.string.following_day), enabled = date < last) { pick(date.plus(1, DateTimeUnit.DAY)) }
                     EchoButton(stringResource(Res.string.apply_day)) { controller.custom(range); controller.navigate(Screen.Overview) }
                     for (screen in listOf(Screen.Sessions, Screen.History)) {
                         EchoButton(screenLabel(screen)) { controller.custom(range); controller.navigate(screen) }
@@ -175,7 +175,7 @@ private fun CalendarBody(days: Map<LocalDate, DailyRecord>, state: AppState, con
                         val s = day.value.current
                         Bento(wide, first = { ListeningStage(day.value, it, 1f, daily = true) }, second = {
                             Card(it) {
-                                Txt(stringResource(Res.string.day_records), 17)
+                                Txt(stringResource(Res.string.day_hour), 17)
                                 SeriesChart(s.hours, false, valueLabel = ::duration)
                             }
                         })
@@ -188,4 +188,9 @@ private fun CalendarBody(days: Map<LocalDate, DailyRecord>, state: AppState, con
             }
         }
     }
+}
+
+@Composable
+private fun CalendarArrow(symbol: String, description: String, enabled: Boolean, click: () -> Unit) {
+    EchoButton(symbol, Modifier.semantics { contentDescription = description }, enabled = enabled, onClick = click)
 }

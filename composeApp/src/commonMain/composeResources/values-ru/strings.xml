@@ -130,4 +130,11 @@
     <string name="quality_skip">С признаком пропуска</string>
     <string name="quality_shuffle">С признаком перемешивания</string>
     <string name="quality_batch">Файлов — %1$s · неверных записей — %2$s · повреждённых файлов — %3$s</string>
+    <string name="prior_year">Предыдущий год</string>
+    <string name="following_year">Следующий год</string>
+    <string name="prior_month">Предыдущий месяц</string>
+    <string name="following_month">Следующий месяц</string>
+    <string name="prior_day">Предыдущий день</string>
+    <string name="following_day">Следующий день</string>
+    <string name="day_hour">Время по часам</string>
 </resources>
