@@ -94,3 +94,15 @@ Baseline and Startup Profiles generated from EchoStats user journeys and automat
 Physical-device Android startup, first-fling timing, release workflow smoke tests, and hardware rendering on Linux/Intel, Windows and macOS remain unverified. First filtered History count and deep offset pagination still scan matches. The benchmark reports the latter as a control. Server-side pagination of catalog ranks would need to preserve every supported order and filter, with regression measurements on low-memory devices.
 
 The merged implementation keeps the Journey options and two-pass session reconstruction. A narrow interval query builds session boundaries before the analytical row projection, which retains the playback type used by artist transitions. The performance timings above were recorded on the original performance branch.
+
+Journey draws at most eight period columns with four stored leaders per period.
+Page selection reads the existing summary and does not query SQLite. Compare
+retains counts and artist keys for up to six displayed share changes. Patterns
+sorts at most five highlighted entries per category for display. These limits
+bound drawing work, not the cost of computing the original summaries.
+
+A local JDK 21 run of `PhaseTwoTest.periodBenchmark` with
+`ECHOSTATS_ENGINE_BENCH=1` processed 1,000,000 generated events in 533 ms
+after the smaller cases. The process high-water mark was 176,772 KiB.
+This single run checks the period detector only. It excludes import, rendering
+and Android and does not establish a speedup.

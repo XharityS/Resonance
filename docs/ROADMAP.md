@@ -28,3 +28,9 @@ The application currently provides a subset of the full EchoStats specification.
 - [x] Bounded within-session artist transition analysis with destination popularity and cross-session support.
 - [x] Circular end-hour concentration by event count or reported duration.
 - [x] Reconstruct sessions across overlapping playback intervals in the filtered history.
+
+## Proposed 0.4.0-beta.1
+
+- [x] Add selectable period bands, artist shares, signed comparisons and dated interest windows.
+- [ ] Verify keyboard and screen reader behavior, finish Russian copy and check long labels on physical Android hardware.
+- [ ] Check Windows and macOS rendering and profile scrolling with multi-year imports before release.

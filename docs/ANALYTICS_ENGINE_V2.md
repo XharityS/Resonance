@@ -127,3 +127,21 @@ ECHOSTATS_ENGINE_BENCH=1 ./gradlew :composeApp:desktopTest --tests 'echostats.Ph
 ```
 
 In Compare, select two ranges and inspect observed days, time per active day, shared artists and the largest signed differences in play share. In Sessions, open a session and compare played, covered and idle time. For a history with sparse artist data, switch Journey to Monthly overview to inspect coverage without requiring a supported period.
+
+### Reading the visualizations
+
+Journey encodes inclusive calendar span by width. Each column partitions identified
+plays. Three artists are chosen from the page by total top-four appearances weighted
+by play count, prioritizing period winners. Only their top-four contributions are
+colored. Other plays includes contributions below that cutoff. A dash in the
+legend means no displayed contribution. Within a period these are aggregate shares,
+not daily measurements. Lower bars scale plays per active day to the page maximum.
+Dot radius increases with total variation between neighboring four-active-day blocks.
+The comparison of whole periods in artist details uses different denominators.
+
+Compare displays up to three increases and three decreases in artist play share
+(A minus B), with counts in B → A order. If either identified total is zero,
+the share distance is undefined and no signed bars are drawn. Absolute changes
+in playback duration have their own ranking. Patterns orders the five highlighted
+windows per category by start date. Their bars denote calendar span within that
+category, including any intervening inactive days.

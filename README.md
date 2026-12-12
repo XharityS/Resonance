@@ -12,7 +12,7 @@ The gallery was captured in the running app with a fictional listening history c
 
 [![Dark overview with listening time, weekly rhythm, daily activity and rankings](docs/images/overview-dark.png)](docs/images/overview-dark.png)
 
-[View the compact overview](docs/images/overview-compact.png)
+[View the compact desktop overview](docs/images/overview-compact.png)
 
 | Listening patterns | Listening journey |
 | --- | --- |
@@ -21,6 +21,10 @@ The gallery was captured in the running app with a fictional listening history c
 **Period comparison**
 
 [![Listening time, playback metrics and artist changes across two periods](docs/images/period-comparison.png)](docs/images/period-comparison.png)
+
+**Activity**
+
+[![Daily listening, hourly and weekday totals and weekly heatmap](docs/images/activity.png)](docs/images/activity.png)
 
 **Playback history**
 
@@ -87,7 +91,9 @@ Use **Open in Spotify** in track details or a History event. Track rankings and 
 - Searchable catalogs, metadata detail pages and a paged playback history with configurable columns.
 - Activity, listening patterns, discovery, reconstructed sessions, and platform breakdowns.
 - Inclusive local calendar filters and independent comparison ranges.
-- Listening journey with monthly effective artist counts, returning plays and changes in artist mix.
+- Listening journey with selectable period bands, leading artist shares, plays per active day and a secondary monthly view.
+- Compare signed changes in play share separately from time changes. Select an artist to explore their history.
+- Explore artist phases and track interests on dated bars. Open a session to check estimated coverage and idle time.
 - System, light and dark themes with three accents and an optional compact layout.
 
 `Ctrl+O` opens import on Linux and Windows. `Alt+Left` returns to the previous screen.

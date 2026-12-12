@@ -44,3 +44,15 @@ Buttons expose hover, press, focus and disabled states. Segments indicate select
 ## Design references
 
 The shell adapts its navigation and reading order to the available space. This draws on Huawei's guidance for multi-device layouts and on the functional grouping in its audio panel. The hourly dial applies the at-a-glance approach of Huawei Health to listening history. Its geometry is drawn locally from the selected data. [HarmonyOS NEXT Design](https://developer.huawei.com/consumer/en/design/) · [Huawei responsive layouts](https://developer.huawei.com/consumer/en/doc/best-practices/bpta-multi-device-responsive-layout/) · [Audio Control Panel](https://consumer.huawei.com/uk/support/content/en-gb15962046/) · [Huawei Health](https://consumer.huawei.com/uk/mobileservices/health/) · [ArkUI spring curves](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/arkts-spring-curve/)
+
+## Exploring periods and ranges
+
+Use EchoUI RangeBar for an inclusive date span or a signed difference. Give the
+date endpoints in text and use the same domain for every row in the group.
+For signed values the midpoint is zero and both halves use the same maximum
+absolute magnitude. Keep signed values and units visible alongside the chart.
+
+Journey draws a page of at most eight periods. Tap a band or use the four
+navigation controls. The underline, dates and numerical legend follow selection.
+Artist colors are local to the page. Uncolored gaps between periods carry no
+estimate. No line connects samples across a gap.
