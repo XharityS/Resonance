@@ -15,6 +15,7 @@ import kotlinx.datetime.TimeZone
 internal fun SettingsPage(state: AppState, controller: AppController, actions: DocumentActions, showSidebar: Boolean) {
     val p = state.preferences
     val library = (state.library as? Load.Data)?.value
+    var deleting by remember { mutableStateOf<Recovery?>(null) }
     var confirm by remember { mutableStateOf(false) }
     val periodLabels = Period.entries.filter { it != Period.Custom }.associateWith { periodLabel(it) }
     LazyColumn(Modifier.widthIn(max = 880.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(13.dp),
@@ -95,9 +96,16 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
                 FilterRow(stringResource(Res.string.export_all)) {
                     EchoButton(stringResource(Res.string.save_json)) { actions.export(Filters(), false) }
                 }
-                EchoButton(stringResource(Res.string.restore_title), onClick = actions.restore)
-                state.recovery?.let { path ->
-                    EchoButton(stringResource(Res.string.recovery_review)) { controller.inspectBackup { java.nio.file.Files.newInputStream(path) } }
+                if (actions.restore != null) EchoButton(stringResource(Res.string.restore_title), onClick = actions.restore)
+                else Txt(stringResource(Res.string.restore_unavailable), muted = true)
+                Txt(stringResource(Res.string.recovery_heading), weight = FontWeight.SemiBold)
+                if (state.recoveryIssue) Txt(stringResource(Res.string.recovery_issue))
+                for (item in state.recoveries) {
+                    Txt("${stamp(item.modified, p)} · ${number(item.bytes)} B", 13)
+                    if (actions.restore != null) EchoButton(stringResource(Res.string.recovery_review)) {
+                        controller.inspectBackup(item) { java.nio.file.Files.newInputStream(item.file, java.nio.file.LinkOption.NOFOLLOW_LINKS) }
+                    }
+                    EchoButton(stringResource(Res.string.recovery_delete)) { deleting = item }
                 }
                 actions.backup?.let { backup ->
                     FilterRow(stringResource(Res.string.backup_setting)) { EchoButton(stringResource(Res.string.save_copy), onClick = backup) }
@@ -125,7 +133,18 @@ internal fun SettingsPage(state: AppState, controller: AppController, actions: D
             }
         }
     }
-    if (confirm) EchoDialog(stringResource(Res.string.clear_question), { confirm = false }, 250) {
+    deleting?.let { item ->
+        EchoDialog(stringResource(Res.string.recovery_delete), { deleting = null }, 320) {
+            Txt("${stamp(item.modified, p)} · ${number(item.bytes)} B")
+            Txt(stringResource(Res.string.recovery_confirm))
+            EchoButton(stringResource(Res.string.cancel)) { deleting = null }
+            EchoButton(stringResource(Res.string.recovery_delete), primary = true) {
+                deleting = null
+                controller.deleteRecovery(item)
+            }
+        }
+    }
+    if (confirm) EchoDialog(stringResource(Res.string.clear_question), { confirm = false }, 350) {
         Txt(stringResource(Res.string.clear_note))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EchoButton(stringResource(Res.string.clear_action), primary = true) { confirm = false; controller.clear() }

@@ -9,7 +9,7 @@ Dates below reflect repository history, not published release dates. Versions be
 ## [Unreleased]
 
 ### Added
-- Review and restore a SQLite backup in Settings. Resonance validates a staged copy and saves a recovery database before replacing application data in a transaction.
+- Review and restore a SQLite backup on Desktop. Inspect and individually delete verified local recovery copies in Settings. Android restore remains disabled pending device verification.
 - Preview seven accent palettes in Appearance. Ocean, Amber, Slate and Teal join the existing presets.
 - Choose an interface language on Desktop and Android 13+. More settings and chart labels have Russian translations.
 - Sort catalogs by qualified streams and jump to a Journey period by start year and date.
@@ -19,6 +19,8 @@ Dates below reflect repository history, not published release dates. Versions be
 - Scale catalog bars by the selected numeric ranking measure.
 
 ### Fixed
+- Reserve the live SQLite writer through recovery publication and replacement. Distinguish failures before, during and after commit.
+- Clarify that clearing history retains local recovery copies and exported backups.
 - Reject incompatible SQLite storage classes, playback flags, identities and out-of-range values before restore.
 - Clear stale analysis results immediately when changing selections to prevent mismatched Journey pages during navigation.
 

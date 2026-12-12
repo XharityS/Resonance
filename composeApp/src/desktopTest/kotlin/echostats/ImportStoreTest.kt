@@ -358,7 +358,7 @@ class ImportStoreTest {
                 assertFailsWith<IllegalStateException> { store.restore(candidate) { error("interrupted") } }
                 assertEquals(0L, store.allCount())
                 assertEquals("Light", store.preferences()["theme"])
-                val recovery = store.restore(candidate)
+                val recovery = store.restore(store.stageBackup { backup.inputStream() })
                 assertEquals(3L, store.count(Filters()))
                 assertEquals(3L, store.calendar(Filters(), TimeZone.UTC, 0).values.sumOf { it.events })
                 openDesktopStore(recovery).use { assertEquals("Light", it.preferences()["theme"]) }

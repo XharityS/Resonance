@@ -5,11 +5,29 @@ import app.cash.sqldelight.db.SqlDriver
 import echostats.db.EchoDatabase
 import java.io.DataInputStream
 import java.io.InputStream
+import java.nio.channels.FileChannel
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardOpenOption.*
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
 
-internal data class RestoreCandidate(val file: Path, val version: Int, val events: Long, val batches: Long, val digest: List<Byte>)
+internal class RestoreCandidate(val workspace: RestoreWorkspace, val version: Int, val events: Long,
+    val batches: Long, val digest: List<Byte>) {
+    val file get() = workspace.input
+}
+
+internal enum class RestoreStep { Read, Digest, Reserved, Sync, Published, Copy, BeforeCommit, Committed, Cleanup, Refresh }
+internal enum class CommitStatus { Unchanged, Reserving, Uncertain, Committed }
+
+// Owned by the caller so prompt cancellation on dispatcher return cannot erase the outcome.
+internal class RestoreAttempt {
+    @Volatile var status = CommitStatus.Unchanged
+    @Volatile var published: Path? = null
+}
+
+internal data class RecoveryInventory(val copies: List<Recovery>, val incomplete: Boolean)
+internal data class Recovery(val file: Path, val modified: Long, val bytes: Long, val digest: List<Byte>)
 
 private fun SqlDriver.scalar(sql: String) = executeQuery(null, sql, { cursor ->
     QueryResult.Value(if (cursor.next().value) cursor.getString(0) else null)
@@ -74,55 +92,69 @@ private fun SqlDriver.verifyAgainst(reference: SqlDriver) {
 
 // Never install a supplied file or execute its DDL. Keep the live connection,
 // SQLite journal and inode together. Only known column values cross databases.
-private fun copyRows(source: SqlDriver, target: SqlDriver, checkActive: () -> Unit, beforeCommit: () -> Unit = {}) {
-    EchoDatabase(target).historyQueries.transaction {
-        for (table in columns.keys.reversed()) target.execute(null, "DELETE FROM $table", 0)
-        for ((table, names) in columns) {
-            val fields = names.joinToString()
-            val insert = "INSERT INTO $table ($fields) VALUES (${names.joinToString { "?" }})"
-            val integers = integerColumns.getValue(table)
-            source.executeQuery(null, "SELECT $fields FROM $table", { cursor ->
-                var n = 0L
-                while (cursor.next().value) {
-                    if (n++ % 128 == 0L) checkActive()
-                    target.execute(91041 + columns.keys.indexOf(table), insert, names.size) {
-                        for (i in names.indices) {
-                            if (i in integers) bindLong(i, cursor.getLong(i))
-                            else bindString(i, cursor.getString(i))
-                        }
+private fun copyRows(source: SqlDriver, target: SqlDriver, checkActive: () -> Unit) {
+    for (table in columns.keys.reversed()) target.execute(null, "DELETE FROM $table", 0)
+    for ((table, names) in columns) {
+        val fields = names.joinToString()
+        val insert = "INSERT INTO $table ($fields) VALUES (${names.joinToString { "?" }})"
+        val integers = integerColumns.getValue(table)
+        source.executeQuery(null, "SELECT $fields FROM $table", { cursor ->
+            var n = 0L
+            while (cursor.next().value) {
+                if (n++ % 128 == 0L) checkActive()
+                target.execute(91041 + columns.keys.indexOf(table), insert, names.size) {
+                    for (i in names.indices) {
+                        if (i in integers) bindLong(i, cursor.getLong(i))
+                        else bindString(i, cursor.getString(i))
                     }
                 }
-                check(target.scalar("SELECT count(*) FROM $table")?.toLong() == n)
+            }
+            check(target.scalar("SELECT count(*) FROM $table")?.toLong() == n)
+            QueryResult.Unit
+        }, 0)
+    }
+    target.verifyAgainst(source)
+    // A row count alone misses driver coercion (for example malformed UTF-8).
+    // Compare stored bytes in primary-key order without retaining a table in RAM.
+    for ((table, names) in columns) {
+        val fields = names.joinToString { "CAST($it AS BLOB)" }
+        val order = when (table) {
+            "import_batch" -> "id"
+            "preference" -> "key"
+            else -> "fingerprint, occurrence"
+        }
+        val query = "SELECT $fields FROM $table ORDER BY $order"
+        source.executeQuery(null, query, { a ->
+            target.executeQuery(null, query, { b ->
+                var row = 0L
+                while (a.next().value) {
+                    if (row++ % 128 == 0L) checkActive()
+                    check(b.next().value)
+                    for (i in names.indices) check(a.getBytes(i).contentEquals(b.getBytes(i)))
+                }
+                check(!b.next().value)
                 QueryResult.Unit
             }, 0)
-        }
-        target.verifyAgainst(source)
-        checkActive()
-        beforeCommit()
+        }, 0)
     }
+    checkActive()
 }
 
-internal class RestoreFiles(active: Path, private val open: (Path) -> Store) {
+internal class RestoreFiles(private val active: Path, private val open: (Path) -> Store) {
     private val folder = active.parent
-    private val prefix = "before-restore-" + UUID.nameUUIDFromBytes(active.fileName.toString().toByteArray()) + "-"
+    private val namespace = UUID.nameUUIDFromBytes(active.fileName.toString().toByteArray())
+    private val prefix = "before-restore-$namespace-"
+    private val staging = "restore-work-$namespace-"
 
-    fun previous(): Path? = Files.newDirectoryStream(folder, "$prefix*.db").use { files ->
-        files.filter { Files.isRegularFile(it) }.maxByOrNull { Files.getLastModifiedTime(it) }
-    }
+    private fun standalone(file: Path): Boolean = Files.isRegularFile(file, NOFOLLOW_LINKS) &&
+        listOf("-wal", "-shm", "-journal").all { Files.notExists(file.resolveSibling(file.fileName.toString() + it), NOFOLLOW_LINKS) }
 
-    private fun fresh(prefix: String) = folder.resolve("$prefix-${UUID.randomUUID()}.db")
-
-    fun remove(file: Path) {
-        require(file.parent == folder && file.fileName.toString().startsWith("restore-stage-"))
-        for (suffix in listOf("-wal", "-shm", "-journal", ""))
-            runCatching { Files.deleteIfExists(file.resolveSibling(file.fileName.toString() + suffix)) }
-    }
-
-    private fun digest(file: Path): List<Byte> {
+    private fun digest(file: Path, checkActive: () -> Unit): List<Byte> {
         val hash = java.security.MessageDigest.getInstance("SHA-256")
-        Files.newInputStream(file).use { input ->
+        Files.newInputStream(file, NOFOLLOW_LINKS).use { input ->
             val buffer = ByteArray(65536)
             while (true) {
+                checkActive()
                 val n = input.read(buffer)
                 if (n < 0) break
                 hash.update(buffer, 0, n)
@@ -131,11 +163,67 @@ internal class RestoreFiles(active: Path, private val open: (Path) -> Store) {
         return hash.digest().toList()
     }
 
-    fun stage(live: SqlDriver, source: () -> InputStream): RestoreCandidate {
-        val file = fresh("restore-stage")
+    private fun owned(file: Path): Boolean {
+        val name = file.fileName.toString()
+        val id = runCatching { UUID.fromString(name.removePrefix(prefix).removeSuffix(".db")) }.getOrNull()
+        return id != null && id.version() == 4 && name == "$prefix$id.db" && file.parent == folder &&
+            standalone(file) && !Files.isSameFile(file, active)
+    }
+
+    // Validate a private copy. Opening a published file with a migrating driver
+    // could mutate the original or create a missing database.
+    fun inventory(live: SqlDriver, checkActive: () -> Unit): RecoveryInventory {
+        RestoreWorkspace.reap(folder, staging)
+        val copies = mutableListOf<Recovery>()
+        var incomplete = false
+        Files.newDirectoryStream(folder, "$prefix*.db").use { files ->
+            for (file in files) {
+                checkActive()
+                try {
+                    require(owned(file))
+                    val candidate = stage(live, { Files.newInputStream(file, NOFOLLOW_LINKS) }) { checkActive() }
+                    candidate.workspace.use {
+                        val hash = digest(file, checkActive)
+                        check(hash == candidate.digest)
+                        copies.add(Recovery(file, Files.getLastModifiedTime(file).toMillis(), Files.size(file), hash))
+                    }
+                } catch (_: Exception) {
+                    checkActive()
+                    incomplete = true
+                }
+            }
+        }
+        return RecoveryInventory(copies.sortedByDescending { it.modified }, incomplete)
+    }
+
+    fun delete(live: SqlDriver, item: Recovery, checkActive: () -> Unit) {
+        EchoDatabase(live).historyQueries.transaction(noEnclosing = true) {
+            live.execute(null, "UPDATE preference SET value=value WHERE 0", 0)
+            require(owned(item.file) && Files.size(item.file) == item.bytes &&
+                Files.getLastModifiedTime(item.file).toMillis() == item.modified &&
+                digest(item.file, checkActive) == item.digest && owned(item.file))
+            checkActive()
+            Files.delete(item.file)
+        }
+    }
+
+    fun stage(live: SqlDriver, source: () -> InputStream, selected: Recovery? = null, checkpoint: (RestoreStep) -> Unit): RestoreCandidate {
+        val work = RestoreWorkspace.create(folder, staging)
+        val file = work.input
         try {
-            source().use { input -> Files.newOutputStream(file, java.nio.file.StandardOpenOption.CREATE_NEW).use { input.copyTo(it) } }
-            // Reject zero and unknown versions before a platform helper can initialize the file.
+            if (selected != null) require(owned(selected.file))
+            Files.newOutputStream(file, CREATE_NEW).use { output ->
+                source().use { input ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        checkpoint(RestoreStep.Read)
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        output.write(buffer, 0, n)
+                    }
+                }
+            }
+            if (selected != null) require(digest(file) { checkpoint(RestoreStep.Digest) } == selected.digest)
             val version = DataInputStream(Files.newInputStream(file)).use {
                 val header = ByteArray(60)
                 it.readFully(header)
@@ -143,50 +231,78 @@ internal class RestoreFiles(active: Path, private val open: (Path) -> Store) {
                 it.readInt()
             }
             require(version.toLong() in 1..EchoDatabase.Schema.version)
-            val preview = open(file).use {
+            val counts = open(file).use {
                 it.driver.verifyAgainst(live)
-                RestoreCandidate(file, version, it.driver.scalar("SELECT count(*) FROM listening_event")!!.toLong(),
-                    it.driver.scalar("SELECT count(*) FROM import_batch")!!.toLong(), emptyList())
+                it.driver.scalar("SELECT count(*) FROM listening_event")!!.toLong() to
+                    it.driver.scalar("SELECT count(*) FROM import_batch")!!.toLong()
             }
-            return preview.copy(digest = digest(file))
+            return RestoreCandidate(work, version, counts.first, counts.second, digest(file) { checkpoint(RestoreStep.Digest) })
         } catch (e: Exception) {
-            remove(file)
+            runCatching { work.close() }
             throw e
         }
     }
 
-    fun activate(live: SqlDriver, candidate: RestoreCandidate, checkActive: () -> Unit, beforeCommit: () -> Unit): Path {
-        require(candidate.file.parent == folder && candidate.file.fileName.toString().startsWith("restore-stage-"))
-        require(Files.isRegularFile(candidate.file) && digest(candidate.file) == candidate.digest)
-        require(listOf("-wal", "-journal").none {
-            val sidecar = candidate.file.resolveSibling(candidate.file.fileName.toString() + it)
-            Files.exists(sidecar) && Files.size(sidecar) > 0
-        })
+    private fun publish(pending: Path, live: SqlDriver, attempt: RestoreAttempt, checkpoint: (RestoreStep) -> Unit) {
         val recovery = folder.resolve("$prefix${UUID.randomUUID()}.db")
-        open(candidate.file).use { staged ->
-            staged.driver.verifyAgainst(live)
-            check(staged.driver.scalar("SELECT count(*) FROM listening_event")?.toLong() == candidate.events)
-            val pending = fresh("restore-stage")
-            try {
-                open(pending).use { copyRows(live, it.driver, checkActive) }
-                check(!Files.exists(pending.resolveSibling(pending.fileName.toString() + "-wal")))
-                Files.move(pending, recovery, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-                open(recovery).use { it.driver.verifyAgainst(live) }
-            } finally {
-                remove(pending)
-            }
-            copyRows(staged.driver, live, checkActive, beforeCommit)
+        check(standalone(pending) && Files.notExists(recovery, NOFOLLOW_LINKS))
+        checkpoint(RestoreStep.Sync)
+        FileChannel.open(pending, WRITE).use { it.force(true) }
+        Files.move(pending, recovery, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        // The Windows JDK provider cannot open directories as FileChannels.
+        if (java.io.File.separatorChar != '\\') {
+            for (dir in listOf(folder, pending.parent)) FileChannel.open(dir, READ).use { it.force(true) }
         }
-        remove(candidate.file)
-        return recovery
+        open(recovery).use { it.driver.verifyAgainst(live) }
+        check(standalone(recovery))
+        attempt.published = recovery
+        checkpoint(RestoreStep.Published)
+    }
+
+    fun activate(live: SqlDriver, candidate: RestoreCandidate, attempt: RestoreAttempt,
+        checkpoint: (RestoreStep) -> Unit) {
+        val work = candidate.workspace
+        require(work.directory.parent == folder.toRealPath() && work.directory.fileName.toString().startsWith(staging))
+        require(standalone(candidate.file) && digest(candidate.file) { checkpoint(RestoreStep.Digest) } == candidate.digest)
+        open(candidate.file).use { staged ->
+            // Pin the validated source snapshot through the entire replacement.
+            EchoDatabase(staged.driver).historyQueries.transaction(noEnclosing = true) {
+                staged.driver.verifyAgainst(live)
+                require(digest(candidate.file) { checkpoint(RestoreStep.Digest) } == candidate.digest && standalone(candidate.file))
+                attempt.status = CommitStatus.Reserving
+                EchoDatabase(live).historyQueries.transaction(noEnclosing = true) {
+                    // Upgrade deferred BEGIN to a SQLite writer before reading any live row.
+                    // All operations are synchronous on this transaction's driver thread.
+                    live.execute(null, "UPDATE preference SET value=value WHERE 0", 0)
+                    attempt.status = CommitStatus.Unchanged
+                    checkpoint(RestoreStep.Reserved)
+                    open(work.pending).use { snapshot ->
+                        live.verifyAgainst(snapshot.driver)
+                        EchoDatabase(snapshot.driver).historyQueries.transaction(noEnclosing = true) {
+                            copyRows(live, snapshot.driver) { checkpoint(RestoreStep.Copy) }
+                        }
+                    }
+                    publish(work.pending, live, attempt, checkpoint)
+                    copyRows(staged.driver, live) { checkpoint(RestoreStep.Copy) }
+                    checkpoint(RestoreStep.BeforeCommit)
+                    attempt.status = CommitStatus.Uncertain
+                }
+                attempt.status = CommitStatus.Committed
+                checkpoint(RestoreStep.Committed)
+            }
+        }
     }
 }
 
 internal sealed interface RestoreState {
+    data object Deleting : RestoreState
     data object Checking : RestoreState
     data object Rejected : RestoreState
     data class Review(val candidate: RestoreCandidate) : RestoreState
     data object Writing : RestoreState
+    data object Busy : RestoreState
+    data object Uncertain : RestoreState
+    data object DeleteFailed : RestoreState
     data object Failed : RestoreState
     data object RefreshFailed : RestoreState
     data object Done : RestoreState

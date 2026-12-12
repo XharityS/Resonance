@@ -170,6 +170,7 @@ internal fun FilterRow(label: String, content: @Composable RowScope.() -> Unit) 
 internal fun RestoreDialog(state: RestoreState, controller: AppController) {
     EchoDialog(stringResource(Res.string.restore_title), controller::dismissRestore, 350) {
         when (state) {
+            RestoreState.Deleting -> Txt(stringResource(Res.string.recovery_deleting))
             RestoreState.Checking -> Txt(stringResource(Res.string.restore_check))
             RestoreState.Writing -> Txt(stringResource(Res.string.restore_write))
             is RestoreState.Review -> {
@@ -183,6 +184,9 @@ internal fun RestoreDialog(state: RestoreState, controller: AppController) {
             }
             else -> {
                 Txt(stringResource(when (state) {
+                    RestoreState.Busy -> Res.string.restore_busy
+                    RestoreState.Uncertain -> Res.string.restore_uncertain
+                    RestoreState.DeleteFailed -> Res.string.recovery_failed
                     RestoreState.Done -> Res.string.restore_done
                     RestoreState.Rejected -> Res.string.restore_rejected
                     RestoreState.RefreshFailed -> Res.string.restore_refresh

@@ -13,6 +13,7 @@ import kotlin.coroutines.coroutineContext
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -22,27 +23,79 @@ import kotlinx.serialization.json.*
 internal enum class DiscoveryScope { None, Artists, All }
 
 internal class Store(internal val driver: SqlDriver, private val path: Path? = null,
-    private val open: ((Path) -> Store)? = null) : AutoCloseable {
+    private val open: ((Path) -> Store)? = null, val restoreEnabled: Boolean = false) : AutoCloseable {
     private val worker = Dispatchers.IO.limitedParallelism(1)
     private val restoreFiles by lazy { RestoreFiles(requireNotNull(path).toAbsolutePath(), requireNotNull(open)) }
 
-    suspend fun previousBackup() = withContext(worker) {
-        if (path == null) null else runCatching { restoreFiles.previous() }.getOrNull()
+    internal var restoreHook: (RestoreStep) -> Unit = {}
+    @Volatile private var generation = 0L
+    @Volatile private var replacing = false
+    private var needsRestart = false
+
+    // Reject work submitted during a replacement or queued across a commit.
+    private suspend fun <T> mutate(block: suspend () -> T): T {
+        val expected = generation
+        check(!replacing)
+        return withContext(worker) {
+            check(!needsRestart && expected == generation)
+            block()
+        }
     }
 
-    suspend fun stageBackup(source: () -> java.io.InputStream) = withContext(worker) {
-        restoreFiles.stage(driver, source)
+    suspend fun recoveryInventory() = withContext(worker) {
+        if (path == null || open == null) RecoveryInventory(emptyList(), false)
+        else restoreFiles.inventory(driver, coroutineContext::ensureActive)
     }
 
-    suspend fun discardBackup(candidate: RestoreCandidate) = withContext(worker) {
-        restoreFiles.remove(candidate.file)
+    suspend fun deleteRecovery(item: Recovery) = mutate {
+        restoreFiles.delete(driver, item, coroutineContext::ensureActive)
     }
 
-    suspend fun restore(candidate: RestoreCandidate, beforeCommit: () -> Unit = {}) = withContext(worker) {
-        val context = coroutineContext
-        val result = restoreFiles.activate(driver, candidate, context::ensureActive, beforeCommit)
-        invalidateHistory()
-        result
+    suspend fun stageBackup(selected: Recovery? = null, source: () -> java.io.InputStream): RestoreCandidate {
+        check(restoreEnabled)
+        var staged: RestoreCandidate? = null
+        try {
+            return withContext(worker) {
+                val context = coroutineContext
+                restoreFiles.stage(driver, source, selected) { restoreHook(it); context.ensureActive() }.also { staged = it }
+            }
+        } catch (e: Exception) {
+            staged?.let { discardBackup(it) }
+            throw e
+        }
+    }
+
+    suspend fun discardBackup(candidate: RestoreCandidate) = withContext(NonCancellable + worker) {
+        candidate.workspace.close()
+    }
+
+    suspend fun restore(candidate: RestoreCandidate, attempt: RestoreAttempt = RestoreAttempt(),
+        beforeCommit: () -> Unit = {}): Path {
+        check(restoreEnabled)
+        return mutate {
+            val context = coroutineContext
+            replacing = true
+            try {
+                restoreFiles.activate(driver, candidate, attempt) { step ->
+                    restoreHook(step)
+                    if (step == RestoreStep.BeforeCommit) beforeCommit()
+                    context.ensureActive()
+                }
+                checkNotNull(attempt.published)
+            } finally {
+                if (attempt.status == CommitStatus.Committed || attempt.status == CommitStatus.Uncertain) {
+                    needsRestart = attempt.status == CommitStatus.Uncertain
+                    generation++
+                    invalidateHistory()
+                }
+                replacing = false
+                try {
+                    candidate.workspace.close()
+                } finally {
+                    restoreHook(RestoreStep.Cleanup)
+                }
+            }
+        }
     }
 
     private val database = EchoDatabase(driver)
@@ -83,7 +136,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         importer.scan(files, coroutineContext, progress)
     }
 
-    suspend fun import(files: ImportSelection, progress: (Long) -> Unit = {}): ImportResult = withContext(worker) {
+    suspend fun import(files: ImportSelection, progress: (Long) -> Unit = {}): ImportResult = mutate {
         val context = coroutineContext
         val started = TimeSource.Monotonic.markNow()
         val seen = hashMapOf<String, Long>()
@@ -204,11 +257,11 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         history.preferences().executeAsList().associate { it.key to it.value_ }
     }
 
-    suspend fun savePreferences(values: Map<String, String>) = withContext(worker) {
+    suspend fun savePreferences(values: Map<String, String>) = mutate {
         history.transaction { values.forEach(history::savePreference) }
     }
 
-    suspend fun clear() = withContext(worker) {
+    suspend fun clear() = mutate {
         history.transaction {
             history.clearEvents()
             history.clearBatches()

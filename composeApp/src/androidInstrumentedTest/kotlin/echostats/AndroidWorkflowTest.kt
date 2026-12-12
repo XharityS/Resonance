@@ -56,6 +56,20 @@ class AndroidWorkflowTest {
     }
 
     @Test
+    fun restoreDisabledBeforeOpeningAnyDocument() = runBlocking {
+        withFixture { _, database ->
+            openAndroidStore(context, database).use { store ->
+                check(!store.restoreEnabled)
+                var opened = false
+                val result = runCatching { store.stageBackup { opened = true; error("unexpected stream") } }
+                check(!opened)
+                check(result.exceptionOrNull() is IllegalStateException)
+                check(store.allCount() == 0L)
+            }
+        }
+    }
+
+    @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
     fun sqliteBackupContainsImportedRecords() = runBlocking {
         withFixture { folder, database ->
@@ -64,9 +78,7 @@ class AndroidWorkflowTest {
                 assertEquals(5L, store.import(selection(folder)).added)
                 store.backup(folder.toPath(), backup::outputStream)
                 store.clear()
-                val copy = store.restore(store.stageBackup(backup::inputStream))
-                assertEquals(5L, store.allCount())
-                context.deleteDatabase(copy.fileName.toString())
+                assertEquals(0L, store.allCount())
             }
             SQLiteDatabase.openDatabase(backup.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
                 db.rawQuery("SELECT count(*) FROM listening_event", null).use { cursor ->

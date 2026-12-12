@@ -92,7 +92,8 @@ internal data class AppState(
     val importing: ImportStage = ImportStage.Closed,
     val revision: Int = 0,
     val restore: RestoreState? = null,
-    val recovery: Path? = null,
+    val recoveries: List<Recovery> = emptyList(),
+    val recoveryIssue: Boolean = false,
     val message: String? = null
 ) {
     val route get() = routes.last()
@@ -110,59 +111,107 @@ internal class AppController(private val store: Store, private val scope: Corout
     private var importJob: Job? = null
     private var dataJob: Job? = null
     private var importOperationId = 0
-    fun inspectBackup(input: () -> java.io.InputStream) {
-        if (dataJob?.isActive == true || importJob?.isActive == true || state.value.restore != null) return
+    private var pendingSettings = 0
+    private var inventoryJob: Job? = null
+
+    private fun refreshRecoveries() {
+        inventoryJob?.cancel()
+        inventoryJob = scope.launch {
+            try {
+                val files = store.recoveryInventory()
+                mutable.update { it.copy(recoveries = files.copies, recoveryIssue = files.incomplete) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                mutable.update { it.copy(recoveries = emptyList(), recoveryIssue = true) }
+            }
+        }
+    }
+
+    private fun canStart() = dataJob?.isCompleted != false && importJob?.isCompleted != false &&
+        pendingSettings == 0 && state.value.restore == null && state.value.library is Load.Data &&
+        state.value.importing == ImportStage.Closed
+
+    fun inspectBackup(selected: Recovery? = null, input: () -> java.io.InputStream) {
+        if (!store.restoreEnabled || !canStart()) return
         mutable.update { it.copy(restore = RestoreState.Checking) }
         dataJob = scope.launch {
             try {
-                val candidate = store.stageBackup(input)
+                val candidate = store.stageBackup(selected, input)
                 mutable.update { it.copy(restore = RestoreState.Review(candidate)) }
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
                 mutable.update { it.copy(restore = RestoreState.Rejected) }
+                refreshRecoveries()
+                if (e is CancellationException) throw e
             }
         }
     }
 
     fun dismissRestore() {
         val current = state.value.restore
-        if (current == RestoreState.Checking || current == RestoreState.Writing) return
-        if (current is RestoreState.Review) scope.launch { store.discardBackup(current.candidate) }
+        if (current == RestoreState.Checking || current == RestoreState.Writing || current == RestoreState.Deleting) return
+        if (current is RestoreState.Review) scope.launch { runCatching { store.discardBackup(current.candidate) } }
         mutable.update { it.copy(restore = null) }
     }
 
-    fun confirmRestore() {
-        val candidate = (state.value.restore as? RestoreState.Review)?.candidate ?: return
-        mutable.update { it.copy(restore = RestoreState.Writing) }
+    fun deleteRecovery(item: Recovery) {
+        if (!canStart() || item !in state.value.recoveries) return
+        mutable.update { it.copy(restore = RestoreState.Deleting) }
         dataJob = scope.launch {
             try {
-                val recovery = store.restore(candidate)
-                mutable.update { AppState(revision = it.revision + 1, restore = RestoreState.Writing, recovery = recovery) }
-                try {
-                    val prefs = Preferences.read(store.preferences())
-                    mutable.update { it.copy(preferences = prefs, period = prefs.defaultPeriod, filters = Filters(minimumMs = prefs.minimumMs)) }
-                    reload()
-                    mutable.update { it.copy(restore = RestoreState.Done) }
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    mutable.update { it.copy(restore = RestoreState.RefreshFailed) }
-                }
+                store.deleteRecovery(item)
+                mutable.update { it.copy(restore = null, recoveries = it.recoveries - item) }
             } catch (e: Exception) {
+                mutable.update { it.copy(restore = RestoreState.DeleteFailed) }
                 if (e is CancellationException) throw e
-                store.discardBackup(candidate)
-                mutable.update { it.copy(restore = RestoreState.Failed) }
+            } finally {
+                refreshRecoveries()
             }
         }
     }
 
+    fun confirmRestore() {
+        if (!store.restoreEnabled) return
+        val candidate = (state.value.restore as? RestoreState.Review)?.candidate ?: return
+        mutable.update { it.copy(restore = RestoreState.Writing) }
+        dataJob = scope.launch {
+            val attempt = RestoreAttempt()
+            val failure = try { store.restore(candidate, attempt); null } catch (e: Exception) { e }
+            val result = when (attempt.status) {
+                CommitStatus.Unchanged -> RestoreState.Failed
+                CommitStatus.Reserving -> RestoreState.Busy
+                CommitStatus.Uncertain -> RestoreState.Uncertain
+                CommitStatus.Committed -> if (failure == null) RestoreState.Done else RestoreState.RefreshFailed
+            }
+            withContext(NonCancellable) {
+                runCatching { store.discardBackup(candidate) }
+                if (attempt.status == CommitStatus.Committed || attempt.status == CommitStatus.Uncertain) {
+                    mutable.update { AppState(revision = it.revision + 1, restore = RestoreState.Writing) }
+                    try {
+                        store.restoreHook(RestoreStep.Refresh)
+                        loadLibrary()
+                        mutable.update { it.copy(restore = result) }
+                    } catch (_: Exception) {
+                        mutable.update { it.copy(library = Load.Failed("Restart Resonance."),
+                            restore = if (result == RestoreState.Uncertain) result else RestoreState.RefreshFailed) }
+                    }
+                } else mutable.update { it.copy(restore = result) }
+            }
+            refreshRecoveries()
+            if (failure is CancellationException) throw failure
+        }
+    }
+
+    private suspend fun loadLibrary() {
+        val p = Preferences.read(store.preferences())
+        mutable.update { it.copy(preferences = p, period = p.defaultPeriod, filters = Filters(minimumMs = p.minimumMs)) }
+        reload()
+    }
 
     init {
         scope.launch {
             try {
-                val p = Preferences.read(store.preferences())
-                val previous = store.previousBackup()
-                mutable.update { it.copy(recovery = previous, preferences = p, period = p.defaultPeriod, filters = Filters(minimumMs = p.minimumMs)) }
-                reload()
+                loadLibrary()
+                refreshRecoveries()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 mutable.update { it.copy(library = Load.Failed("Could not read the local database.")) }
@@ -213,13 +262,14 @@ internal class AppController(private val store: Store, private val scope: Corout
             it.copy(preferences = preferences, filters = if (it.preferences.minimumMs != preferences.minimumMs)
                 it.filters.copy(minimumMs = preferences.minimumMs) else it.filters)
         }
+        pendingSettings++
         scope.launch {
             try {
                 store.savePreferences(preferences.values())
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 message("Could not save your settings.")
-            }
+            } finally { pendingSettings-- }
         }
     }
 

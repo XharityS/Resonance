@@ -151,9 +151,9 @@
     <string name="restore_confirm">Заменить текущие данные</string>
     <string name="restore_done">Готово. Чтобы вернуть прежние данные, откройте настройки и выберите сохранённую копию.</string>
     <string name="restore_rejected">Не удалось прочитать или проверить копию. Проверьте файл, свободное место и версию схемы. Данные не изменены.</string>
-    <string name="restore_failed">Сбой восстановления. Проверьте доступ и свободное место перед повторной попыткой.</string>
+    <string name="restore_failed">Замена прервана до записи. Текущие данные сохранены. Проверьте локальные копии перед повтором.</string>
     <string name="restore_refresh">Данные записаны. Перезапустите Resonance для обновления библиотеки.</string>
-    <string name="recovery_review">Проверить предыдущую базу</string>
+    <string name="recovery_review">Проверить копию</string>
     <string name="accent_setting">Цвет акцента</string>
     <string name="theme_setting">Тема</string>
     <string name="theme_auto">Системная</string>
@@ -179,15 +179,15 @@
     <string name="save_copy">Сохранить копию</string>
     <string name="refresh_setting">Обновить аналитику</string>
     <string name="recalculate_action">Пересчитать</string>
-    <string name="delete_setting">Удалить историю навсегда</string>
+    <string name="delete_setting">Очистить текущую историю</string>
     <string name="delete_action">Очистить историю</string>
     <string name="recent_imports">Недавние импорты</string>
     <string name="privacy_title">Конфиденциальность</string>
     <string name="privacy_note">Записи хранятся на устройстве. Аккаунт, телеметрия и службы метаданных не нужны.</string>
     <string name="repo_link">Репозиторий и документация</string>
     <string name="clear_question">Очистить историю?</string>
-    <string name="clear_note">Все прослушивания и история импорта будут удалены без возможности отмены.</string>
-    <string name="clear_action">Удалить всё</string>
+    <string name="clear_note">События и импорты удалятся из текущей базы. Настройки, локальные и экспортированные копии сохранятся. Локальные копии удаляются отдельно в настройках.</string>
+    <string name="clear_action">Очистить историю</string>
     <string name="abort_action">Отмена</string>
     <string name="overview_rhythm">Недельный ритм</string>
     <string name="overview_busiest">Самый активный день</string>
@@ -233,4 +233,13 @@
     <string name="count_days">Активных дней · %1$s</string>
     <string name="catalog_selection">В выборке</string>
     <string name="catalog_matches">Результаты поиска</string>
+    <string name="restore_unavailable">Восстановление на Android недоступно. Сохранёнными локальными копиями можно управлять.</string>
+    <string name="restore_busy">Не удалось заблокировать базу для записи. Закройте другие программы, работающие с базой, и повторите. Данные не заменены.</string>
+    <string name="restore_uncertain">Не удалось подтвердить запись. Перезапустите Resonance и проверьте библиотеку и локальные копии перед дальнейшими действиями.</string>
+    <string name="recovery_heading">Проверенные локальные копии</string>
+    <string name="recovery_delete">Удалить эту копию</string>
+    <string name="recovery_confirm">Удалить выбранную локальную копию без возможности отмены? Текущая история и другие копии сохранятся.</string>
+    <string name="recovery_deleting">Удаляем локальную копию…</string>
+    <string name="recovery_failed">Не удалось подтвердить удаление. Проверьте обновлённый список и права доступа.</string>
+    <string name="recovery_issue">Некоторые копии не удалось проверить. Файлы могут оставаться на устройстве.</string>
 </resources>
