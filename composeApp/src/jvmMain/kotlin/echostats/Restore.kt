@@ -146,6 +146,13 @@ internal class RestoreFiles(private val active: Path, private val open: (Path) -
     private val prefix = "before-restore-$namespace-"
     private val staging = "restore-work-$namespace-"
 
+    fun reserved(file: Path): Boolean {
+        val parent = file.parent.toRealPath()
+        val base = folder.toRealPath()
+        return (parent == base && file.fileName.toString().startsWith(prefix, ignoreCase = true)) ||
+            (parent.parent == base && parent.fileName.toString().startsWith(staging, ignoreCase = true))
+    }
+
     private fun standalone(file: Path): Boolean = Files.isRegularFile(file, NOFOLLOW_LINKS) &&
         listOf("-wal", "-shm", "-journal").all { Files.notExists(file.resolveSibling(file.fileName.toString() + it), NOFOLLOW_LINKS) }
 

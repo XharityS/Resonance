@@ -32,6 +32,13 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
     @Volatile private var replacing = false
     private var needsRestart = false
 
+    // A failed END TRANSACTION can leave the connection in an open transaction.
+    // Do not show or export its potentially uncommitted view.
+    private suspend fun <T> readStore(block: suspend () -> T) = withContext(worker) {
+        check(!needsRestart)
+        block()
+    }
+
     // Reject work submitted during a replacement or queued across a commit.
     private suspend fun <T> mutate(block: suspend () -> T): T {
         val expected = generation
@@ -55,7 +62,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         check(restoreEnabled)
         var staged: RestoreCandidate? = null
         try {
-            return withContext(worker) {
+            return readStore {
                 val context = coroutineContext
                 restoreFiles.stage(driver, source, selected) { restoreHook(it); context.ensureActive() }.also { staged = it }
             }
@@ -111,7 +118,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
     private var calendarKey: Triple<Filters, TimeZone, Int>? = null
     private var daily = emptyMap<LocalDate, DailyRecord>()
 
-    suspend fun calendar(filters: Filters, zone: TimeZone, revision: Int) = withContext(worker) {
+    suspend fun calendar(filters: Filters, zone: TimeZone, revision: Int) = readStore {
         val key = Triple(filters, zone, revision)
         if (key != calendarKey) {
             val accumulator = CalendarAccumulator(zone)
@@ -132,7 +139,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         filteredCount = null
     }
 
-    suspend fun preview(files: ImportSelection, progress: (Long) -> Unit = {}) = withContext(worker) {
+    suspend fun preview(files: ImportSelection, progress: (Long) -> Unit = {}) = readStore {
         importer.scan(files, coroutineContext, progress)
     }
 
@@ -168,14 +175,14 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
     suspend fun summary(
         filters: Filters, zone: TimeZone, gapMs: Long, asOf: LocalDate, interest: Boolean = false, journey: Boolean = false,
         discovery: DiscoveryScope = DiscoveryScope.All, revision: Int = 0
-    ): Summary = withContext(worker) {
+    ): Summary = readStore {
         val context = coroutineContext
         val key = SummaryKey(filters, zone, gapMs, asOf, interest, journey, revision)
         val cached = summaries[key]
         if (cached != null && cached.scope >= discovery) {
             summaries.remove(key)
             summaries[key] = cached
-            return@withContext when {
+            return@readStore when {
                 cached.scope == discovery -> cached.summary
                 discovery == DiscoveryScope.None -> cached.summary.copy(discoveries = emptyList())
                 else -> cached.summary.copy(discoveries = cached.summary.discoveries.filter { it.dimension == Dimension.Artist })
@@ -216,7 +223,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         }
     }
 
-    suspend fun page(filters: Filters, ascending: Boolean, offset: Long, size: Long = 80) = withContext(worker) {
+    suspend fun page(filters: Filters, ascending: Boolean, offset: Long, size: Long = 80) = readStore {
         val query = if (ascending) {
             history.historyPage(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
                 filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(),
@@ -229,31 +236,31 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         query.executeAsList().map(Listening_event::event)
     }
 
-    suspend fun spotifyDestination(trackId: String): SpotifyDestination? = withContext(worker) {
+    suspend fun spotifyDestination(trackId: String): SpotifyDestination? = readStore {
         SpotifyDestination.parse(trackId)?.takeIf {
             history.hasSpotifySource(trackId, it.type.name).executeAsOne()
         }
     }
 
-    suspend fun count(filters: Filters) = withContext(worker) {
-        filteredCount?.takeIf { it.first == filters }?.let { return@withContext it.second }
+    suspend fun count(filters: Filters) = readStore {
+        filteredCount?.takeIf { it.first == filters }?.let { return@readStore it.second }
         history.filteredCount(filters.from, filters.until, filters.minimumMs, filters.artist, filters.track,
             filters.album, filters.device, filters.country, filters.type?.name, filters.shuffle.asDb(), filters.skipped.asDb(),
             filters.offline.asDb(), filters.incognito.asDb(), filters.search).executeAsOne().also { filteredCount = filters to it }
     }
 
-    suspend fun coverage() = withContext(worker) {
+    suspend fun coverage() = readStore {
         val result = LibraryCoverage()
         val context = coroutineContext
         stream(exportRows(Filters()), context::ensureActive) { result.add(it.event()) }
         result
     }
 
-    suspend fun allCount() = withContext(worker) { history.allCount().executeAsOne() }
-    suspend fun batches() = withContext(worker) { history.batches().executeAsList() }
-    suspend fun countries() = withContext(worker) { history.countries().executeAsList() }
+    suspend fun allCount() = readStore { history.allCount().executeAsOne() }
+    suspend fun batches() = readStore { history.batches().executeAsList() }
+    suspend fun countries() = readStore { history.countries().executeAsList() }
 
-    suspend fun preferences() = withContext(worker) {
+    suspend fun preferences() = readStore {
         history.preferences().executeAsList().associate { it.key to it.value_ }
     }
 
@@ -269,7 +276,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         invalidateHistory()
     }
 
-    suspend fun export(destination: Path, filters: Filters, csv: Boolean = false) = withContext(worker) {
+    suspend fun export(destination: Path, filters: Filters, csv: Boolean = false) = readStore {
         val context = coroutineContext
         verifyDestination(destination)
         val temporary = Files.createTempFile(destination.toAbsolutePath().parent, ".echostats-", ".tmp")
@@ -283,7 +290,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         Unit
     }
 
-    suspend fun export(filters: Filters, csv: Boolean = false, destination: () -> OutputStream) = withContext(worker) {
+    suspend fun export(filters: Filters, csv: Boolean = false, destination: () -> OutputStream) = readStore {
         val context = coroutineContext
         destination().bufferedWriter().use { writeHistory(it, filters, csv, context::ensureActive) }
     }
@@ -328,14 +335,14 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         writer.write("\n]\n")
     }
 
-    suspend fun backup(destination: Path) = withContext(worker) {
+    suspend fun backup(destination: Path) = readStore {
         verifyDestination(destination)
         check(!Files.exists(destination)) { "The backup destination must be a new file." }
         driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, destination.toAbsolutePath().toString()) }
         Unit
     }
 
-    suspend fun backup(cache: Path, destination: () -> OutputStream): Unit = withContext(worker) {
+    suspend fun backup(cache: Path, destination: () -> OutputStream): Unit = readStore {
         val folder = Files.createTempDirectory(cache, "echostats-backup-")
         val temporary = folder.resolve("history.db")
         try {
@@ -352,6 +359,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
     private fun verifyDestination(destination: Path) {
         val databasePath = path ?: return
         val normalized = destination.toAbsolutePath().normalize()
+        require(open == null || !restoreFiles.reserved(normalized)) { "Choose a destination outside recovery storage." }
         require(databasePath.toAbsolutePath().normalize() != normalized &&
             (!Files.exists(normalized) || !Files.isSameFile(databasePath, normalized))) {
             "The destination cannot be the active database file."

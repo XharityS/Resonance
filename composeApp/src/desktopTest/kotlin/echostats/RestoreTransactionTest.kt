@@ -129,47 +129,74 @@ class RestoreTransactionTest {
     }
 
     @Test fun killedProcessReopensCoherently() {
-        for (mode in listOf("DELETE", "WAL")) for (stop in listOf(RestoreStep.BeforeCommit, RestoreStep.Committed)) libraries {
-            journal(live, mode)
-            val a = snapshot(live)
-            val b = snapshot(backup)
-            val classes = generateSequence(RestoreChild::class.java.classLoader) { it.parent }
-                .filterIsInstance<URLClassLoader>().flatMap { it.urLs.asSequence() }
-                .filter { it.protocol == "file" }.map { File(it.toURI()).absolutePath }.toList()
-            val cp = (classes + System.getProperty("java.class.path")).joinToString(File.pathSeparator)
-            val args = root.resolve("child.args")
-            args.writeText("-cp \"${cp.replace('\\', '/')}\"")
-            val java = File(System.getProperty("java.home"), "bin/java").absolutePath
-            val process = ProcessBuilder(java, "@$args", RestoreChild::class.java.name,
-                live.toString(), backup.toString(), stop.name).redirectErrorStream(true).start()
-            try {
-                withTimeout(30000) {
-                    val reader = process.inputStream.bufferedReader()
-                    while (true) {
-                        if (reader.ready()) {
-                            if (reader.readLine() == "READY") break
-                        } else {
-                            check(process.isAlive) { "Child exited before $stop" }
-                            yield()
-                        }
+        for (mode in listOf("DELETE", "WAL")) for (stop in listOf("BeforeCommit", "Committed")) {
+            interruption(mode, stop)
+        }
+    }
+
+    @Test fun busyCommitIsReportedAsUncertainUntilRestart() = interruption("DELETE", "CommitBusy")
+
+    private fun interruption(mode: String, stop: String) = libraries {
+        journal(live, mode)
+        val a = snapshot(live)
+        val b = snapshot(backup)
+        val classes = generateSequence(RestoreChild::class.java.classLoader) { it.parent }
+            .filterIsInstance<URLClassLoader>().flatMap { it.urLs.asSequence() }
+            .filter { it.protocol == "file" }.map { File(it.toURI()).absolutePath }.toList()
+        val cp = (classes + System.getProperty("java.class.path")).joinToString(File.pathSeparator)
+        val args = root.resolve("child.args")
+        args.writeText("-cp \"${cp.replace('\\', '/')}\"")
+        val java = File(System.getProperty("java.home"), "bin/java").absolutePath
+        val process = ProcessBuilder(java, "@$args", RestoreChild::class.java.name,
+            live.toString(), backup.toString(), stop).redirectErrorStream(true).start()
+        try {
+            withTimeout(30000) {
+                val reader = process.inputStream.bufferedReader()
+                while (true) {
+                    if (reader.ready()) {
+                        if (reader.readLine() == "READY") break
+                    } else {
+                        check(process.isAlive) { "Child exited before $stop" }
+                        yield()
                     }
                 }
-            } finally {
-                process.destroyForcibly()
-                check(process.waitFor(15, TimeUnit.SECONDS))
             }
-            openDesktopStore(live).use { store ->
-                assertEquals(if (stop == RestoreStep.Committed) b else a, snapshot(live))
-                assertEquals(a, snapshot(store.recoveryInventory().copies.single().file))
-            }
-            assertTrue(root.listDirectoryEntries("restore-work-*").isEmpty())
+        } finally {
+            process.destroyForcibly()
+            check(process.waitFor(15, TimeUnit.SECONDS))
         }
+        openDesktopStore(live).use { store ->
+            assertEquals(if (stop == "Committed") b else a, snapshot(live))
+            assertEquals(a, snapshot(store.recoveryInventory().copies.single().file))
+        }
+        assertTrue(root.listDirectoryEntries("restore-work-*").isEmpty())
     }
 }
 
 internal object RestoreChild {
     @JvmStatic fun main(args: Array<String>) = runBlocking {
         openDesktopStore(Path(args[0])).use { store ->
+            if (args[2] == "CommitBusy") {
+                // In rollback mode a SHARED reader permits a RESERVED writer
+                // but prevents its upgrade to EXCLUSIVE at END TRANSACTION.
+                sql(Path(args[0])).use { reader ->
+                    reader.createStatement().use { st ->
+                        st.execute("BEGIN")
+                        st.executeQuery("SELECT count(*) FROM preference").use { check(it.next()) }
+                        val attempt = RestoreAttempt()
+                        val error = runCatching { store.restore(store.stageBackup { Path(args[1]).inputStream() }, attempt) }
+                            .exceptionOrNull()
+                        check(error is SQLException && error.errorCode == 5)
+                        check(attempt.status == CommitStatus.Uncertain)
+                        check(runCatching { store.clear() }.isFailure)
+                        check(runCatching { store.allCount() }.isFailure)
+                        println("READY")
+                        System.out.flush()
+                        System.`in`.read()
+                    }
+                }
+                return@use
+            }
             store.restoreHook = { step ->
                 if (step.name == args[2]) {
                     println("READY")

@@ -119,6 +119,7 @@ class RestoreControllerTest {
             selected.file.copyTo(unrelated)
             assertFails { store.deleteRecovery(selected.copy(file = unrelated)) }
             assertFails { store.deleteRecovery(selected.copy(file = live)) }
+            assertFails { store.export(selected.file, Filters()) }
             assertFails { store.deleteRecovery(selected.copy(file = backup)) }
             assertFails { store.deleteRecovery(selected.copy(digest = emptyList())) }
             val sidecar = selected.file.resolveSibling(selected.file.name + "-wal")

@@ -51,7 +51,8 @@ internal class RestoreWorkspace private constructor(val directory: Path, private
                 for (dir in entries) synchronized(active) {
                     if (dir in active || !Files.isDirectory(dir, NOFOLLOW_LINKS)) return@synchronized
                     // No data file is created until the lease has been acquired.
-                    if (!Files.isRegularFile(dir.resolve("input.db"), NOFOLLOW_LINKS)) return@synchronized
+                    if (listOf("input.db", "snapshot.db").none { Files.isRegularFile(dir.resolve(it), NOFOLLOW_LINKS) })
+                        return@synchronized
                     runCatching {
                         val id = UUID.fromString(dir.fileName.toString().removePrefix(prefix))
                         require(dir.fileName.toString() == prefix + id)

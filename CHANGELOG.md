@@ -19,7 +19,7 @@ Dates below reflect repository history, not published release dates. Versions be
 - Scale catalog bars by the selected numeric ranking measure.
 
 ### Fixed
-- Reserve the live SQLite writer through recovery publication and replacement. Distinguish failures before, during and after commit.
+- Reserve the live SQLite writer through recovery publication and replacement. Distinguish failures before, during and after commit and require restart after an uncertain result.
 - Clarify that clearing history retains local recovery copies and exported backups.
 - Reject incompatible SQLite storage classes, playback flags, identities and out-of-range values before restore.
 - Clear stale analysis results immediately when changing selections to prevent mismatched Journey pages during navigation.

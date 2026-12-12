@@ -175,7 +175,12 @@ internal class AppController(private val store: Store, private val scope: Corout
         mutable.update { it.copy(restore = RestoreState.Writing) }
         dataJob = scope.launch {
             val attempt = RestoreAttempt()
-            val failure = try { store.restore(candidate, attempt); null } catch (e: Exception) { e }
+            val failure = try {
+                store.restore(candidate, attempt)
+                null
+            } catch (e: Exception) {
+                e
+            }
             val result = when (attempt.status) {
                 CommitStatus.Unchanged -> RestoreState.Failed
                 CommitStatus.Reserving -> RestoreState.Busy
@@ -186,17 +191,19 @@ internal class AppController(private val store: Store, private val scope: Corout
                 runCatching { store.discardBackup(candidate) }
                 if (attempt.status == CommitStatus.Committed || attempt.status == CommitStatus.Uncertain) {
                     mutable.update { AppState(revision = it.revision + 1, restore = RestoreState.Writing) }
-                    try {
+                    if (result == RestoreState.Uncertain) {
+                        mutable.update { it.copy(library = Load.Failed("Restart Resonance."), restore = result) }
+                    } else try {
                         store.restoreHook(RestoreStep.Refresh)
                         loadLibrary()
                         mutable.update { it.copy(restore = result) }
                     } catch (_: Exception) {
                         mutable.update { it.copy(library = Load.Failed("Restart Resonance."),
-                            restore = if (result == RestoreState.Uncertain) result else RestoreState.RefreshFailed) }
+                            restore = RestoreState.RefreshFailed) }
                     }
                 } else mutable.update { it.copy(restore = result) }
             }
-            refreshRecoveries()
+            if (result != RestoreState.Uncertain) refreshRecoveries()
             if (failure is CancellationException) throw failure
         }
     }
