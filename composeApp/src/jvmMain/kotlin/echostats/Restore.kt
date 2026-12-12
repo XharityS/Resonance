@@ -21,6 +21,44 @@ private val columns = mapOf(
     "listening_event" to "fingerprint occurrence played_at duration_ms title artist album track_id artist_id album_id uri kind device country start_reason end_reason shuffle skipped offline incognito source batch_id"
 ).mapValues { it.value.split(' ') }
 
+private val integerColumns = mapOf(
+    "import_batch" to columns.getValue("import_batch").indices.toSet(),
+    "listening_event" to setOf(1, 2, 3, 16, 17, 18, 19, 21),
+    "preference" to emptySet<Int>()
+)
+private val nullableColumns = mapOf(
+    "import_batch" to setOf(7, 8),
+    "listening_event" to ((4..10) + (12..19)).toSet(),
+    "preference" to emptySet<Int>()
+)
+
+// SQLite affinity alone does not guarantee that cursor getters are lossless.
+private fun SqlDriver.verifyValues() {
+    for ((table, names) in columns) {
+        val invalid = names.mapIndexed { i, name ->
+            val type = if (i in integerColumns.getValue(table)) "integer" else "text"
+            val allowed = if (i in nullableColumns.getValue(table)) "'$type','null'" else "'$type'"
+            "typeof($name) NOT IN ($allowed)"
+        }.joinToString(" OR ")
+        check(scalar("SELECT 1 FROM $table WHERE $invalid LIMIT 1") == null)
+    }
+    val times = "BETWEEN ${importTimeRange.first} AND ${importTimeRange.last}"
+    check(scalar("""
+        SELECT 1 FROM listening_event WHERE kind NOT IN ('Music','Podcast','Audiobook')
+        OR trim(fingerprint)='' OR trim(source)='' OR occurrence < 1 OR batch_id < 1
+        OR played_at NOT $times OR duration_ms NOT BETWEEN 0 AND $maxPlaybackMs
+        OR shuffle NOT IN (0,1) OR skipped NOT IN (0,1) OR offline NOT IN (0,1)
+        OR incognito NOT IN (0,1) LIMIT 1
+    """) == null)
+    check(scalar("""
+        SELECT 1 FROM import_batch WHERE id < 1 OR imported_at NOT $times
+        OR first_at NOT $times OR last_at NOT $times OR first_at > last_at
+        OR files NOT BETWEEN 0 AND ${Int.MAX_VALUE} OR malformed_files NOT BETWEEN 0 AND ${Int.MAX_VALUE}
+        OR records < 0 OR added < 0 OR invalid < 0 OR elapsed_ms < 0 LIMIT 1
+    """) == null)
+    check(scalar("SELECT 1 FROM preference WHERE trim(key)='' LIMIT 1") == null)
+}
+
 private fun SqlDriver.verifyAgainst(reference: SqlDriver) {
     check(scalar("PRAGMA user_version") == EchoDatabase.Schema.version.toString())
     check(scalar("SELECT name FROM sqlite_master WHERE type IN ('trigger','view') LIMIT 1") == null)
@@ -31,7 +69,7 @@ private fun SqlDriver.verifyAgainst(reference: SqlDriver) {
     }
     check(scalar("PRAGMA integrity_check") == "ok")
     check(scalar("PRAGMA foreign_key_check") == null)
-    check(scalar("SELECT 1 FROM listening_event WHERE kind NOT IN ('Music','Podcast','Audiobook') OR duration_ms < 0 LIMIT 1") == null)
+    verifyValues()
 }
 
 // Never install a supplied file or execute its DDL. Keep the live connection,
@@ -42,11 +80,7 @@ private fun copyRows(source: SqlDriver, target: SqlDriver, checkActive: () -> Un
         for ((table, names) in columns) {
             val fields = names.joinToString()
             val insert = "INSERT INTO $table ($fields) VALUES (${names.joinToString { "?" }})"
-            val integers = when (table) {
-                "import_batch" -> names.indices.toSet()
-                "listening_event" -> setOf(1, 2, 3, 16, 17, 18, 19, 21)
-                else -> emptySet()
-            }
+            val integers = integerColumns.getValue(table)
             source.executeQuery(null, "SELECT $fields FROM $table", { cursor ->
                 var n = 0L
                 while (cursor.next().value) {

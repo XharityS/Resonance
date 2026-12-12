@@ -138,9 +138,9 @@ internal fun parseSpotify(row: JsonObject): ListeningEvent? {
             Instant.parse(it.replace(' ', 'T') + if (it.length == 16) ":00Z" else "Z")
         }
     }.getOrNull() ?: return null
-    val time = instant.toEpochMilliseconds().takeIf { it in -2208988800000L..253370764799999L } ?: return null
+    val time = instant.toEpochMilliseconds().takeIf { it in importTimeRange } ?: return null
     val duration = (primitive("ms_played") ?: primitive("msPlayed"))?.longOrNull
-        ?.takeIf { it in 0..31_536_000_000L } ?: return null
+        ?.takeIf { it in 0..maxPlaybackMs } ?: return null
 
     val episode = string("episode_name")
     val book = string("audiobook_title")
@@ -210,3 +210,6 @@ private fun digest(vararg parts: Any?): String {
     }
     return MessageDigest.getInstance("SHA-256").digest(encoded.encodeToByteArray()).toHexString()
 }
+
+internal val importTimeRange = -2208988800000L..253370764799999L
+internal const val maxPlaybackMs = 31_536_000_000L

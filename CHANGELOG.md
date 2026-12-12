@@ -19,6 +19,7 @@ Dates below reflect repository history, not published release dates. Versions be
 - Scale catalog bars by the selected numeric ranking measure.
 
 ### Fixed
+- Reject incompatible SQLite storage classes, playback flags, identities and out-of-range values before restore.
 - Clear stale analysis results immediately when changing selections to prevent mismatched Journey pages during navigation.
 
 ## [0.4.0] - 2026-12-12
