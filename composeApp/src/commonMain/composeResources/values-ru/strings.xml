@@ -222,4 +222,9 @@
     <string name="history_next">Далее</string>
     <string name="no_results">По запросу ничего не найдено.</string>
     <string name="no_names">В выборке нет известных названий.</string>
+    <string name="sort_count">Число воспроизведений</string>
+    <string name="sort_unique">Уникальные треки</string>
+    <string name="sort_first">Первое прослушивание</string>
+    <string name="sort_last">Последнее прослушивание</string>
+    <string name="sort_name">Название</string>
 </resources>

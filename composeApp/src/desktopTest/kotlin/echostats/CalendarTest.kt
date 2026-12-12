@@ -44,8 +44,9 @@ class CalendarTest {
 
     @Test fun colorsResolveCollisionsRegardlessOfOrder() {
         val ids = listOf("Aa", "BB", "Artist")
-        val slots = artistSlots(ids, 7)
-        assertEquals(slots, artistSlots(ids.reversed(), 7))
-        assertEquals(3, slots.values.distinct().size)
+        val pages = listOf(ids, listOf("BB", "Other", "Again"))
+        val slots = artistSlots(pages, 7)
+        assertEquals(slots, artistSlots(pages.reversed().map { it.reversed() }, 7))
+        pages.forEach { page -> assertEquals(3, page.map(slots::getValue).distinct().size) }
     }
 }

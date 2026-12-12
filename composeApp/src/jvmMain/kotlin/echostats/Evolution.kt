@@ -15,19 +15,15 @@ import echostats.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun Evolution(periods: List<ListeningPeriod>, selected: Int, open: (Entity) -> Unit, select: (Int) -> Unit) {
+internal fun Evolution(identity: JourneyIdentity, periods: List<ListeningPeriod>, selected: Int, open: (Entity) -> Unit, select: (Int) -> Unit) {
     val start = selected / 8 * 8
     val page = remember(periods, start) { periods.subList(start, minOf(start + 8, periods.size)) }
     val spans = remember(page) { page.map { dateSpan(page.first().first, page.last().last, it.first, it.last) } }
-    val leaders = remember(page) {
-        val dominant = page.map { it.artists.first().id }.toSet()
-        page.flatMap { it.artists }.groupBy { it.id }.values.sortedByDescending { group -> group.sumOf { it.plays } }
-            .sortedByDescending { it.first().id in dominant }.take(3).map { it.first() }
-    }
+    val leaders = identity.pages[start / 8]
     val colors = Echo.current
     val swatches = listOf(Color(0xff368b70), Color(0xff609ccd), Color(0xffd69a58),
         Color(0xffa680c4), Color(0xffc46073), Color(0xff8c9940), Color(0xff48abaf))
-    val slots = remember(leaders) { artistSlots(leaders.map { it.id }, swatches.size) }
+    val slots = identity.colors
     val palette = leaders.map { swatches[slots.getValue(it.id)] } + colors.line
     val peak = page.maxOf { it.plays.toDouble() / it.days }
     val label = stringResource(Res.string.mix)

@@ -11,6 +11,12 @@ Dates below reflect repository history, not published release dates. Versions be
 ### Added
 - Review and restore a SQLite backup in Settings. Resonance validates a staged copy and saves a recovery database before replacing application data in a transaction.
 - Preview seven accent palettes in Appearance. Ocean, Amber, Slate and Teal join the existing presets.
+- Choose an interface language on Desktop and Android 13+. More settings and chart labels have Russian translations.
+- Sort catalogs by qualified streams and jump to a Journey period by start year and date.
+
+### Changed
+- Keep Journey artist colors consistent across pages of the selection and show the breakdown next to the chart on wide screens.
+- Scale catalog bars by the selected numeric ranking measure.
 
 ## [0.4.0] - 2026-12-12
 

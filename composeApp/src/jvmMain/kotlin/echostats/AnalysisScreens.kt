@@ -77,7 +77,7 @@ internal fun AnalysisScreen(state: AppState, controller: AppController, wide: Bo
                         Screen.Artists -> Catalog(Dimension.Artist, summary, prefs, controller)
                         Screen.Tracks -> Catalog(Dimension.Track, summary, prefs, controller)
                         Screen.Albums -> Catalog(Dimension.Album, summary, prefs, controller)
-                        Screen.Wrapped -> JourneyScreen(summary.journey, summary.periods, controller)
+                        Screen.Wrapped -> JourneyScreen(summary.journey, summary.periods, controller, wide)
                         else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
                             contentPadding = PaddingValues(bottom = 26.dp)) {
                             item {
@@ -159,9 +159,18 @@ private fun RankDetails(rank: Rank, dimension: Dimension, controller: AppControl
     }
 }
 
-internal enum class Sort(val label: String) {
-    Time("Listening time"), Events("Playback count"), Unique("Unique tracks"),
-    First("First listened"), Last("Last listened"), Frequency("Active days"), Name("Name")
+internal enum class Sort(val label: org.jetbrains.compose.resources.StringResource) {
+    Time(Res.string.chart_listening_time), Events(Res.string.sort_count), Qualified(Res.string.qualified),
+    Unique(Res.string.sort_unique), First(Res.string.sort_first), Last(Res.string.sort_last),
+    Frequency(Res.string.chart_active_days), Name(Res.string.sort_name);
+
+    fun measure(rank: Rank): Long = when (this) {
+        Events -> rank.count
+        Qualified -> rank.qualified
+        Unique -> rank.tracks.toLong()
+        Frequency -> rank.activeDays.toLong()
+        else -> rank.ms
+    }
 }
 
 internal suspend fun catalogRows(library: List<Rank>, search: String, sort: Sort): List<Rank> {
@@ -173,7 +182,7 @@ internal suspend fun catalogRows(library: List<Rank>, search: String, sort: Sort
         }
         when (sort) {
             Sort.Time -> matches
-            Sort.Events -> matches.sortedByDescending { it.count }
+            Sort.Events, Sort.Qualified -> matches.sortedByDescending { sort.measure(it) }
             Sort.Unique -> matches.sortedByDescending { it.tracks }
             Sort.First -> matches.sortedBy { it.first }
             Sort.Last -> matches.sortedByDescending { it.last }
@@ -198,9 +207,13 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EchoField(search, stringResource(Res.string.search), Modifier.weight(1f), icon = Res.drawable.lucide_search) { search = it }
-            EchoMenu(sort.label, Sort.entries.filter { dimension != Dimension.Track || it != Sort.Unique }, Sort::label) { sort = it }
+            val labels = Sort.entries.map { stringResource(it.label) }
+            EchoMenu(labels[sort.ordinal], Sort.entries.filter { dimension != Dimension.Track || it != Sort.Unique }, { labels[it.ordinal] }) { sort = it }
         }
-        val maximum = library.firstOrNull()?.ms
+        val maximum = when (displayedSort) {
+            Sort.First, Sort.Last, Sort.Name -> library.firstOrNull()?.ms
+            else -> rows.firstOrNull()?.let(displayedSort::measure)
+        }
         if (rows.isEmpty()) {
             Card(Modifier.fillMaxWidth()) { Txt(stringResource(Res.string.no_results), muted = true) }
         } else LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).clip(EchoShape.panel).background(Echo.current.surface),
@@ -225,14 +238,16 @@ private fun Catalog(dimension: Dimension, summary: Summary, prefs: Preferences, 
             itemsIndexed(rows, key = { _, rank -> rank.key }, contentType = { _, _ -> "catalog row" }) { index, rank ->
                 Column(Modifier.padding(horizontal = 15.dp)) {
                     val detail = when (displayedSort) {
+                        Sort.Qualified -> stringResource(Res.string.qualified) + " · " + number(rank.qualified)
                         Sort.First -> stamp(rank.first, prefs)
                         Sort.Last -> stamp(rank.last, prefs)
                         Sort.Unique -> "${rank.tracks} tracks"
                         Sort.Frequency -> "${rank.activeDays} active days"
                         else -> null
                     }
-                    val metadata = if (detail == null) rank.subtitle else rank.subtitle?.let { "$it · $detail" } ?: detail
-                    RankRow(rank, dimension, controller, metadata, position = index + 1, maximum = maximum)
+                    val metadata = if (detail == null) rank.subtitle else rank.subtitle?.let { "$detail · $it" } ?: detail
+                    RankRow(rank, dimension, controller, metadata, position = index + 1, maximum = maximum,
+                        measure = displayedSort.measure(rank))
                     Rule()
                 }
             }
@@ -719,7 +734,7 @@ private fun CompareRow(label: String, left: String, right: String) {
 }
 
 @Composable
-private fun JourneyScreen(months: List<ListeningMonth>, periods: List<ListeningPeriod>, controller: AppController) {
+private fun JourneyScreen(months: List<ListeningMonth>, periods: List<ListeningPeriod>, controller: AppController, wide: Boolean) {
     var monthly by remember(months) { mutableStateOf(false) }
     var selected by remember(periods) { mutableStateOf(periods.lastIndex) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -729,54 +744,68 @@ private fun JourneyScreen(months: List<ListeningMonth>, periods: List<ListeningP
             Segments(listOf(false, true), monthly, { tabs[if (it) 1 else 0] }) { monthly = it }
         }
         if (!monthly) item {
-            Card(Modifier.fillMaxWidth(), hero = true) {
-                SectionTitle(stringResource(Res.string.chart_listening_periods), Res.drawable.lucide_audio_waveform)
-                if (periods.isEmpty()) Txt(stringResource(Res.string.chart_at_least_four_days_with_identified_artists_are))
-                else {
-                    val period = periods[selected]
-                    Txt("${period.first} – ${period.last}", 21, weight = FontWeight.SemiBold)
-                    if (periods.size > 8) {
-                        val pages = remember(periods) { periods.indices.step(8).toList() }
-                        EchoMenu("${selected + 1} / ${periods.size}", pages, { periods[it].first.toString() }) { selected = it }
-                    }
-                    Evolution(periods, selected, controller::details) { selected = it }
-                    EchoButton(stringResource(Res.string.cal_range)) { controller.calendarDay(period.first) }
-                    Fact(stringResource(Res.string.intensity), "%.1f".format(period.plays.toDouble() / period.days))
-                    period.shift?.let { Fact(stringResource(Res.string.boundary), percent(it)) }
-                    period.track?.let { title ->
-                        period.trackId?.let { id ->
-                            ActionRow(title, stringResource(Res.string.lead_track)) { controller.details(Entity(Dimension.Track, id, title)) }
+            val identity = loadData(periods) { withContext(Dispatchers.Default) { journeyIdentity(periods) } }
+            if (periods.isEmpty()) Card(Modifier.fillMaxWidth()) {
+                Txt(stringResource(Res.string.chart_at_least_four_days_with_identified_artists_are))
+            } else if (identity is Load.Data) {
+                val period = periods[selected]
+                Bento(wide, 1.25f, first = { space ->
+                    Card(space.fillMaxWidth(), hero = true) {
+                        SectionTitle(stringResource(Res.string.chart_listening_periods), Res.drawable.lucide_audio_waveform)
+                        Txt("${period.first} – ${period.last}", 21, weight = FontWeight.SemiBold)
+                        if (periods.size > 8) {
+                            val starts = remember(periods) { periods.indices.groupBy { periods[it].first.year } }
+                            val year = period.first.year
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (starts.size > 1) EchoMenu(year.toString(), starts.keys.toList(), Int::toString) {
+                                    selected = starts.getValue(it).first()
+                                }
+                                EchoMenu("${selected + 1} / ${periods.size}", starts.getValue(year),
+                                    { periods[it].first.toString() }) { selected = it }
+                            }
+                        }
+                        Evolution(identity.value, periods, selected, controller::details) { selected = it }
+                        EchoButton(stringResource(Res.string.cal_range)) { controller.calendarDay(period.first) }
+                        Fact(stringResource(Res.string.intensity), "%.1f".format(period.plays.toDouble() / period.days))
+                        period.shift?.let { Fact(stringResource(Res.string.boundary), percent(it)) }
+                        period.track?.let { title ->
+                            period.trackId?.let { id ->
+                                ActionRow(title, stringResource(Res.string.lead_track)) { controller.details(Entity(Dimension.Track, id, title)) }
+                            }
+                        }
+                        var expanded by remember { mutableStateOf(false) }
+                        EchoButton(stringResource(Res.string.evidence), selected = expanded) { expanded = !expanded }
+                        if (expanded) {
+                            Fact(stringResource(Res.string.chart_calendar_days_spanned), (period.first.daysUntil(period.last) + 1).toString())
+                            Fact(stringResource(Res.string.chart_active_days), period.days.toString())
+                            Fact(stringResource(Res.string.chart_identified_plays), number(period.plays))
+                            Fact(stringResource(Res.string.chart_effective_artists_by_plays), "%.1f".format(period.effective))
+                            Fact(stringResource(Res.string.chart_observed_artists), period.richness.toString())
+                            Fact(stringResource(Res.string.chart_effective_artists_by_time), period.effectiveByTime?.let { "%.1f".format(it) } ?: "No positive duration")
+                            Fact("Common artists by plays (q=2)", "%.1f".format(period.commonByPlays))
+                            Fact("Common artists by time (q=2)", period.commonByTime?.let { "%.1f".format(it) } ?: "No positive duration")
+                            Txt("The q=2 measure gives more weight to frequently heard artists.", 12, muted = true)
+                            Txt("Effective artists counts equally represented artists giving the same diversity. Shares below use identified plays.", 12, muted = true)
                         }
                     }
-                    var expanded by remember { mutableStateOf(false) }
-                    EchoButton(stringResource(Res.string.evidence), selected = expanded) { expanded = !expanded }
-                    if (expanded) {
-                        Fact(stringResource(Res.string.chart_calendar_days_spanned), (period.first.daysUntil(period.last) + 1).toString())
-                        Fact(stringResource(Res.string.chart_active_days), period.days.toString())
-                        Fact(stringResource(Res.string.chart_identified_plays), number(period.plays))
-                        Fact(stringResource(Res.string.chart_effective_artists_by_plays), "%.1f".format(period.effective))
-                        Fact(stringResource(Res.string.chart_observed_artists), period.richness.toString())
-                        Fact(stringResource(Res.string.chart_effective_artists_by_time), period.effectiveByTime?.let { "%.1f".format(it) } ?: "No positive duration")
-                        Fact("Common artists by plays (q=2)", "%.1f".format(period.commonByPlays))
-                        Fact("Common artists by time (q=2)", period.commonByTime?.let { "%.1f".format(it) } ?: "No positive duration")
-                        Txt("The q=2 measure gives more weight to frequently heard artists.", 12, muted = true)
-                        Txt("Effective artists counts equally represented artists giving the same diversity. Shares below use identified plays.", 12, muted = true)
-                    }
-                    period.artists.forEach { artist ->
-                        val share = artist.plays.toDouble() / period.plays
-                        ActionRow(artist.name, stringResource(Res.string.leader_stats, number(artist.plays).toString(), percent(share).toString())) {
-                            controller.details(Entity(Dimension.Artist, artist.id, artist.name))
+                }, second = { space ->
+                    Card(space.fillMaxWidth()) {
+                        SectionTitle(stringResource(Res.string.artists), Res.drawable.lucide_users_round)
+                        period.artists.forEach { artist ->
+                            val share = artist.plays.toDouble() / period.plays
+                            ActionRow(artist.name, stringResource(Res.string.leader_stats, number(artist.plays).toString(), percent(share).toString())) {
+                                controller.details(Entity(Dimension.Artist, artist.id, artist.name))
+                            }
+                            val history = if (artist.seenBefore && artist.previousShare == 0.0) stringResource(Res.string.returned) else if (artist.seenBefore) stringResource(Res.string.chart_heard_earlier_in_selection) else stringResource(Res.string.chart_first_observed_in_selection)
+                            val delta = artist.previousShare?.let { " · %+.1f".format((share - it) * 100) + stringResource(Res.string.points) }.orEmpty()
+                            Txt(history + delta, 12, muted = true)
+                            Meter(share.toFloat())
                         }
-                        val history = if (artist.seenBefore && artist.previousShare == 0.0) stringResource(Res.string.returned) else if (artist.seenBefore) stringResource(Res.string.chart_heard_earlier_in_selection) else stringResource(Res.string.chart_first_observed_in_selection)
-                        val delta = artist.previousShare?.let { " · %+.1f".format((share - it) * 100) + stringResource(Res.string.points) }.orEmpty()
-                        Txt(history + delta, 12, muted = true)
-                        Meter(share.toFloat())
+                        val others = period.plays - period.artists.sumOf { it.plays }
+                        if (others > 0) Fact(stringResource(Res.string.chart_other_artists), percent(others.toDouble() / period.plays))
                     }
-                    val others = period.plays - period.artists.sumOf { it.plays }
-                    if (others > 0) Fact(stringResource(Res.string.chart_other_artists), percent(others.toDouble() / period.plays))
-
-                }
-            }
+                })
+            } else if (identity is Load.Failed) Failure(identity.message) else Loading()
         }
         if (monthly) itemsIndexed(months.asReversed(), key = { _, m -> m.firstDay.toString() }) { _, month ->
             Card(Modifier.fillMaxWidth()) {

@@ -85,14 +85,3 @@ internal fun entitySeries(entity: List<Point>, scope: List<Point>, share: Boolea
         }
     }
 }
-
-internal fun artistSlots(ids: List<String>, size: Int): Map<String, Int> {
-    require(ids.size <= size)
-    val result = mutableMapOf<String, Int>()
-    for (id in ids.sorted()) {
-        var slot = id.hashCode().mod(size)
-        while (slot in result.values) slot = (slot + 1) % size
-        result[id] = slot
-    }
-    return result
-}

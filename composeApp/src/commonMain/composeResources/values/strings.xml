@@ -222,4 +222,9 @@
     <string name="history_next">Next</string>
     <string name="no_results">No matches for this search.</string>
     <string name="no_names">No names available for this selection.</string>
+    <string name="sort_count">Playback count</string>
+    <string name="sort_unique">Unique tracks</string>
+    <string name="sort_first">First listened</string>
+    <string name="sort_last">Last listened</string>
+    <string name="sort_name">Name</string>
 </resources>

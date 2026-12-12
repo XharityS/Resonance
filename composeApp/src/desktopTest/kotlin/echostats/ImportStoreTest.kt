@@ -176,6 +176,7 @@ class ImportStoreTest {
                 assertEquals(233_000L, summary.ms)
                 assertEquals(3L, summary.count)
                 assertEquals(1L, summary.qualified)
+                assertEquals(1L, summary.ranks(Dimension.Track).sumOf { it.qualified })
                 assertEquals(.5, summary.skipRate)
                 assertEquals(2L, summary.sessionCount)
                 val calendar = store.calendar(Filters(), TimeZone.UTC, 0)

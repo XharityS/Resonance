@@ -46,7 +46,7 @@ data class Discovery(val dimension: Dimension, val key: String, val name: String
 data class Rank(
     val key: String, val name: String, val subtitle: String?, val ms: Long, val count: Long,
     val first: Long, val last: Long, val tracks: Int, val skipRate: Double?,
-    val activeDays: Int, val shuffleRate: Double?, val offlineRate: Double?, val longestRun: Int = 0
+    val activeDays: Int, val shuffleRate: Double?, val offlineRate: Double?, val longestRun: Int = 0, val qualified: Long = 0
 )
 
 data class Session(
@@ -135,6 +135,7 @@ fun diversity(counts: List<Long>): Double? {
 
 private class RankCounter(val name: String, val subtitle: String?, val first: Long, val trackWindows: Boolean) {
     var longestRun = 0
+    private var qualified = 0L
     val counter = Counter()
     val tracks = hashSetOf<String>()
     var activeDays = 0
@@ -144,6 +145,7 @@ private class RankCounter(val name: String, val subtitle: String?, val first: Lo
 
     fun add(event: ListeningEvent, day: LocalDate, trackSet: Boolean) {
         counter.add(event)
+        if (event.qualifiedStream) qualified++
         last = event.timestamp
         if (trackSet) event.trackId?.let(tracks::add)
         if (trackWindows) {
@@ -157,7 +159,7 @@ private class RankCounter(val name: String, val subtitle: String?, val first: Lo
     }
 
     fun rank(key: String) = Rank(key, name, subtitle, counter.ms, counter.count, first, last,
-        tracks.size, counter.skipRate, activeDays, counter.shuffleRate, counter.offlineRate, longestRun)
+        tracks.size, counter.skipRate, activeDays, counter.shuffleRate, counter.offlineRate, longestRun, qualified)
 }
 
 private class SessionCounter(event: ListeningEvent) {
