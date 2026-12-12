@@ -10,15 +10,21 @@ EchoStats is a local music analytics application for Spotify listening history. 
 
 The gallery was captured in the running app with a fictional listening history created for these screenshots.
 
-![Overview with listening time, an hourly dial, a weekly heatmap and artist, track and album rankings](docs/images/overview-dark.png)
+[![Dark overview with listening time, weekly rhythm, daily activity and rankings](docs/images/overview-dark.png)](docs/images/overview-dark.png)
 
-| Listening patterns | Playback history |
+[View the compact overview](docs/images/overview-compact.png)
+
+| Listening patterns | Listening journey |
 | --- | --- |
-| [![Listening patterns and artist loyalty](docs/images/listening-patterns.png)](docs/images/listening-patterns.png) | [![Playback history with selectable columns](docs/images/playback-history.png)](docs/images/playback-history.png) |
-| **Period comparison** | **Wrapped (0.3 beta archive)** |
-| [![Listening time and playback metrics for two periods](docs/images/period-comparison.png)](docs/images/period-comparison.png) | [![Wrapped listening-time slide with a monthly chart](docs/images/wrapped.png)](docs/images/wrapped.png) |
+| [![Playback behavior, artist phases and track obsessions](docs/images/listening-patterns.png)](docs/images/listening-patterns.png) | [![Listening periods and changes in artist share across a period boundary](docs/images/listening-journey.png)](docs/images/listening-journey.png) |
 
-[View Overview at a compact window size](docs/images/overview-compact.png)
+**Period comparison**
+
+[![Listening time, playback metrics and artist changes across two periods](docs/images/period-comparison.png)](docs/images/period-comparison.png)
+
+**Playback history**
+
+[![Searchable playback history with track, artist, duration and platform columns](docs/images/playback-history.png)](docs/images/playback-history.png)
 
 ## Run
 
