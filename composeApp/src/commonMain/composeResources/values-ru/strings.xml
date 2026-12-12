@@ -104,4 +104,20 @@
     <string name="repeat_window">Конец прошлого периода — %1$s, новый период с %2$s</string>
     <string name="mix_counts">Общих артистов — %1$s · прослушиваний с артистом в A — %2$s, в B — %3$s</string>
     <string name="leader_stats">Прослушиваний — %1$s · %2$s</string>
+    <string name="calendar_title">Календарь</string>
+    <string name="latest_day">Последний день</string>
+    <string name="apply_day">Фильтр по дню</string>
+    <string name="date_coverage">Записи с фильтрами · %1$s – %2$s. Возможны пропуски в истории.</string>
+    <string name="unknown_day">Вне записанного периода</string>
+    <string name="blank_day">Нет записей</string>
+    <string name="missing_metric">Неизвестно</string>
+    <string name="day_records">Записи за день</string>
+    <string name="cal_share">Доля времени в выборке</string>
+    <string name="cal_event_share">Доля событий в выборке</string>
+    <string name="cal_range">К календарю</string>
+    <string name="cal_return">Возврат после %1$s</string>
+    <string name="cal_baseline">Доля времени %1$s · обычно %2$s</string>
+    <string name="cal_transitions">Порядок прослушивания</string>
+    <string name="cal_period">Открыть период</string>
+    <string name="cal_year">Год</string>
 </resources>

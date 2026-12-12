@@ -18,11 +18,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 internal enum class Screen {
-    Overview, Artists, Tracks, Albums, Activity, Patterns, Discovery, Sessions,
+    Overview, Artists, Tracks, Albums, Calendar, Activity, Patterns, Discovery, Sessions,
     Devices, Compare, History, Wrapped, Settings
 }
 
-internal data class Route(val screen: Screen = Screen.Overview, val entity: Entity? = null)
+internal data class Route(val screen: Screen = Screen.Overview, val entity: Entity? = null, val day: LocalDate? = null)
 internal data class Entity(val dimension: Dimension, val key: String, val name: String)
 internal data class Preferences(
     val theme: ThemeMode = ThemeMode.System,
@@ -125,6 +125,14 @@ internal class AppController(private val store: Store, private val scope: Corout
     private suspend fun reload(changed: Boolean = false) {
         val library = LibraryState(store.batches(), store.countries(), store.allCount())
         mutable.update { it.copy(library = Load.Data(library), revision = it.revision + if (changed) 1 else 0) }
+    }
+
+    suspend fun calendar(state: AppState) = store.calendar(state.query(), state.preferences.timeZone, state.revision)
+
+    fun calendarDay(day: LocalDate) = mutable.update {
+        val route = Route(Screen.Calendar, day = day)
+        val stack = if (it.route.screen == Screen.Calendar) it.routes.dropLast(1) else it.routes
+        it.copy(routes = stack + route)
     }
 
     fun navigate(screen: Screen) {

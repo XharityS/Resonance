@@ -104,4 +104,20 @@
     <string name="repeat_window">Latest recurrence: run ended %1$s, elevated again from %2$s</string>
     <string name="mix_counts">%1$s shared artists · %2$s identified plays in A · %3$s in B</string>
     <string name="leader_stats">%1$s plays · %2$s</string>
+    <string name="calendar_title">Calendar</string>
+    <string name="latest_day">Latest recorded day</string>
+    <string name="apply_day">Filter to this day</string>
+    <string name="date_coverage">Filtered records · %1$s – %2$s. Gaps may reflect incomplete history.</string>
+    <string name="unknown_day">Outside recorded range</string>
+    <string name="blank_day">No matching records</string>
+    <string name="missing_metric">Unknown</string>
+    <string name="day_records">Recorded playback</string>
+    <string name="cal_share">Share of selected time</string>
+    <string name="cal_event_share">Share of selected events</string>
+    <string name="cal_range">Open in calendar</string>
+    <string name="cal_return">Return after %1$s</string>
+    <string name="cal_baseline">Time share %1$s · usual %2$s</string>
+    <string name="cal_transitions">Listening order</string>
+    <string name="cal_period">Explore period</string>
+    <string name="cal_year">Year</string>
 </resources>

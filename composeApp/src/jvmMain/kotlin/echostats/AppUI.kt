@@ -30,6 +30,7 @@ internal fun screenLabel(screen: Screen): String = stringResource(when (screen) 
     Screen.Artists -> Res.string.artists
     Screen.Tracks -> Res.string.tracks
     Screen.Albums -> Res.string.albums
+    Screen.Calendar -> Res.string.calendar_title
     Screen.Activity -> Res.string.activity
     Screen.Patterns -> Res.string.patterns
     Screen.Discovery -> Res.string.discovery
@@ -46,6 +47,7 @@ internal val Screen.icon get() = when (this) {
     Screen.Artists -> Res.drawable.lucide_users_round
     Screen.Tracks -> Res.drawable.lucide_music
     Screen.Albums -> Res.drawable.lucide_album
+    Screen.Calendar -> Res.drawable.lucide_calendar_days
     Screen.Activity -> Res.drawable.lucide_activity
     Screen.Patterns -> Res.drawable.lucide_audio_waveform
     Screen.Discovery -> Res.drawable.lucide_compass
@@ -135,13 +137,14 @@ internal fun EchoApp(
                             }
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                                 val wide = maxWidth >= 820.dp
-                                EchoEntrance(state.route, Modifier.fillMaxSize()) {
+                                EchoEntrance(state.route.copy(day = null), Modifier.fillMaxSize()) {
                                     when {
                                         state.route.screen == Screen.Settings -> SettingsPage(state, controller, actions, showSidebar = !automaticRail)
                                         state.library is Load.Failed -> Failure((state.library as Load.Failed).message)
                                         library == null -> Loading()
                                         library.count == 0L -> Onboarding(controller, actions.openLink)
                                         state.route.screen == Screen.History -> HistoryScreen(state, controller, actions.export)
+                                        state.route.screen == Screen.Calendar -> CalendarScreen(state, controller, wide)
                                         state.route.screen == Screen.Compare -> CompareScreen(state, controller)
                                         else -> AnalysisScreen(state, controller, wide)
                                     }
@@ -155,7 +158,7 @@ internal fun EchoApp(
         }
         if (showNavigation) EchoDialog(stringResource(Res.string.navigation), { showNavigation = false }) {
             val groups = listOf("Library" to listOf(Screen.Artists, Screen.Tracks, Screen.Albums),
-                "Analytics" to listOf(Screen.Activity, Screen.Patterns, Screen.Discovery, Screen.Sessions, Screen.Devices, Screen.Compare),
+                "Analytics" to listOf(Screen.Calendar, Screen.Activity, Screen.Patterns, Screen.Discovery, Screen.Sessions, Screen.Devices, Screen.Compare),
                 "Report" to listOf(Screen.Wrapped))
             groups.forEach { (title, screens) ->
                 Txt(title, 14, muted = true, weight = FontWeight.SemiBold)

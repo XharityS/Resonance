@@ -33,7 +33,25 @@ internal class Store(private val driver: SqlDriver, private val path: Path? = nu
     private val discoveries = mutableMapOf<DiscoveryScope, List<Discovery>>()
     private var filteredCount: Pair<Filters, Long>? = null
 
+    private var calendarKey: Triple<Filters, TimeZone, Int>? = null
+    private var daily = emptyMap<LocalDate, DailyRecord>()
+
+    suspend fun calendar(filters: Filters, zone: TimeZone, revision: Int) = withContext(worker) {
+        val key = Triple(filters, zone, revision)
+        if (key != calendarKey) {
+            val accumulator = CalendarAccumulator(zone)
+            val context = coroutineContext
+            stream(analyticsRows(filters), context::ensureActive, accumulator::add)
+            context.ensureActive()
+            daily = accumulator.finish()
+            calendarKey = key
+        }
+        daily
+    }
+
     private fun invalidateHistory() {
+        calendarKey = null
+        daily = emptyMap()
         discoveries.clear()
         summaries.clear()
         filteredCount = null

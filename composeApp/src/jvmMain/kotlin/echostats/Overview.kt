@@ -85,7 +85,7 @@ internal fun Overview(data: Dashboard, controller: AppController) {
 }
 
 @Composable
-private fun ListeningStage(data: Dashboard, modifier: Modifier, arrival: Float) {
+internal fun ListeningStage(data: Dashboard, modifier: Modifier, arrival: Float, daily: Boolean = false) {
     val s = data.current
     val prior = data.previous?.takeIf { it.count > 0 }
     val colors = Echo.current
@@ -130,7 +130,7 @@ private fun ListeningStage(data: Dashboard, modifier: Modifier, arrival: Float) 
         Rule(colors.onStage.copy(alpha = .23f))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val entries = listOf("Playback events" to number(s.count), "Qualified streams" to number(s.qualified),
-                "Current streak" to "${s.currentStreak} d", "Artists" to number(s.ranks(Dimension.Artist).size.toLong()),
+                (if (daily) stringResource(Res.string.sessions) to number(s.sessionCount) else "Current streak" to "${s.currentStreak} d"), "Artists" to number(s.ranks(Dimension.Artist).size.toLong()),
                 "Tracks" to number(s.ranks(Dimension.Track).size.toLong()), "Albums" to number(s.ranks(Dimension.Album).size.toLong()))
             val columns = if (maxWidth >= 735.dp) 6 else if (maxWidth >= 280.dp) 3 else 2
             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {

@@ -10,6 +10,7 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ### Added
 - Explore listening periods on a date-scaled artist chart and open leading tracks or artists.
+- Explore filtered listening by local date with a yearly heatmap, compact month view and daily details.
 - Compare signed artist share changes with playback counts and inspect chronological interest windows and estimated session coverage.
 - Open tracks, podcast episodes, and audiobook chapters from track details, rankings, and playback history in Spotify, with a web fallback.
 - Compare shows observed active days, time per active day and the largest artist play-share changes.

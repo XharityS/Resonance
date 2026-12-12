@@ -96,7 +96,7 @@ internal fun Sidebar(state: AppState, controller: AppController, collapsed: Bool
         }
         if (!collapsed) NavGroup(stringResource(Res.string.analytics_group), analyticsOpen) { analyticsOpen = !analyticsOpen }
         if (analyticsOpen || collapsed) {
-            for (screen in listOf(Screen.Activity, Screen.Patterns, Screen.Discovery, Screen.Sessions, Screen.Devices, Screen.Compare)) {
+            for (screen in listOf(Screen.Calendar, Screen.Activity, Screen.Patterns, Screen.Discovery, Screen.Sessions, Screen.Devices, Screen.Compare)) {
                 NavItem(screen, state, collapsed, controller)
             }
         }

@@ -1,0 +1,72 @@
+package echostats
+
+import kotlin.time.Instant
+import kotlinx.datetime.*
+
+internal val ListeningEvent.qualifiedStream get() = playedMs >= 30_000
+
+internal data class DailyRecord(
+    val first: Long, val last: Long, val ms: Long, val events: Long,
+    val streams: Long, val artists: Int, val tracks: Int
+) {
+    fun metric(index: Int): Long? = when (index) {
+        0 -> ms
+        1 -> events
+        2 -> streams
+        3 -> artists.toLong().takeIf { it > 0 }
+        else -> tracks.toLong().takeIf { it > 0 }
+    }
+}
+
+// Ordered cursor. Distinct identifiers are retained for only the open local day.
+internal class CalendarAccumulator(private val zone: TimeZone) {
+    private val result = linkedMapOf<LocalDate, DailyRecord>()
+    private val artists = hashSetOf<String>()
+    private val tracks = hashSetOf<String>()
+    private var day: LocalDate? = null
+    private var first = 0L
+    private var last = 0L
+    private var ms = 0L
+    private var events = 0L
+    private var streams = 0L
+
+    private fun flush() {
+        day?.let { result[it] = DailyRecord(first, last, ms, events, streams, artists.size, tracks.size) }
+    }
+
+    fun add(event: ListeningEvent) {
+        val date = Instant.fromEpochMilliseconds(event.timestamp).toLocalDateTime(zone).date
+        if (date != day) {
+            flush()
+            day = date
+            first = event.timestamp
+            ms = 0
+            events = 0
+            streams = 0
+            artists.clear()
+            tracks.clear()
+        }
+        last = event.timestamp
+        ms += event.playedMs
+        events++
+        if (event.qualifiedStream) streams++
+        event.artistId?.let(artists::add)
+        event.trackId?.let(tracks::add)
+    }
+
+    fun finish(): Map<LocalDate, DailyRecord> {
+        flush()
+        return result
+    }
+}
+
+internal fun calendarWeeks(first: LocalDate, until: LocalDate): List<List<LocalDate?>> {
+    val offset = first.dayOfWeek.ordinal
+    val days = first.daysUntil(until)
+    return List((offset + days + 6) / 7) { week ->
+        List(7) { row ->
+            val index = week * 7 + row - offset
+            if (index in 0 until days) first.plus(index, DateTimeUnit.DAY) else null
+        }
+    }
+}

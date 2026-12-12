@@ -249,7 +249,7 @@ internal class Analytics(
         periods?.add(day, event)
         journey?.add(day, event)
         totals.add(event)
-        if (event.playedMs >= 30_000) qualified++
+        if (event.qualifiedStream) qualified++
         days.getOrPut(day, ::Counter).add(event)
         hours[local.hour].add(event)
         weekdays[weekday].add(event)
