@@ -129,17 +129,45 @@ class RestoreTransactionTest {
     }
 
     @Test fun killedProcessReopensCoherently() {
-        for (mode in listOf("DELETE", "WAL")) for (stop in listOf("BeforeCommit", "Committed")) {
-            interruption(mode, stop)
+        val rounds = System.getenv("RESONANCE_CRASH_ROUNDS")?.toInt() ?: 1
+        require(rounds in 1..100)
+        val failures = mutableListOf<Throwable>()
+        for (round in 1..rounds) for (mode in listOf("DELETE", "WAL")) {
+            for (stop in listOf("BeforeCommit", "Committed")) {
+                try {
+                    interruption(mode, stop, round)
+                } catch (failure: Throwable) {
+                    // Finish the fixed matrix. Never replace a failure with a later pass.
+                    failures.add(failure)
+                }
+            }
+        }
+        if (failures.isNotEmpty()) throw AssertionError("${failures.size} of ${4 * rounds} crash cases failed").apply {
+            failures.forEach(::addSuppressed)
         }
     }
 
-    @Test fun busyCommitIsReportedAsUncertainUntilRestart() = interruption("DELETE", "CommitBusy")
+    @Test fun busyCommitIsReportedAsUncertainUntilRestart() = interruption("DELETE", "CommitBusy", 1)
 
-    private fun interruption(mode: String, stop: String) = libraries {
+    private fun interruption(mode: String, stop: String, round: Int) {
+        val trace = CrashTrace(mode, stop, round)
+        try {
+            libraries { runChild(mode, stop, trace) }
+            trace.log("PASS")
+        } catch (failure: Throwable) {
+            trace.log("FAIL ${diagnostic(failure)}")
+            throw AssertionError(trace.context, failure)
+        }
+    }
+
+    private suspend fun Libraries.runChild(mode: String, stop: String, trace: CrashTrace) {
+        trace.phase = "journal"
         journal(live, mode)
+        trace.phase = "snapshot A"
         val a = snapshot(live)
+        trace.phase = "snapshot B"
         val b = snapshot(backup)
+        trace.phase = "child launch"
         val classes = generateSequence(RestoreChild::class.java.classLoader) { it.parent }
             .filterIsInstance<URLClassLoader>().flatMap { it.urLs.asSequence() }
             .filter { it.protocol == "file" }.map { File(it.toURI()).absolutePath }.toList()
@@ -150,11 +178,14 @@ class RestoreTransactionTest {
         val process = ProcessBuilder(java, "@$args", RestoreChild::class.java.name,
             live.toString(), backup.toString(), stop).redirectErrorStream(true).start()
         try {
+            trace.phase = "child barrier"
             withTimeout(30000) {
                 val reader = process.inputStream.bufferedReader()
                 while (true) {
                     if (reader.ready()) {
-                        if (reader.readLine() == "READY") break
+                        val line = reader.readLine() ?: error("Child output closed before $stop")
+                        trace.log("child: $line")
+                        if (line == "READY") break
                     } else {
                         check(process.isAlive) { "Child exited before $stop" }
                         yield()
@@ -165,16 +196,49 @@ class RestoreTransactionTest {
             process.destroyForcibly()
             check(process.waitFor(15, TimeUnit.SECONDS))
         }
+        trace.phase = "reopen live"
         openDesktopStore(live).use { store ->
+            trace.phase = "verify live"
             assertEquals(if (stop == "Committed") b else a, snapshot(live))
-            assertEquals(a, snapshot(store.recoveryInventory().copies.single().file))
+            trace.phase = "discover recovery"
+            val recovery = store.recoveryInventory().copies.single()
+            trace.phase = "verify recovery"
+            assertEquals(a, snapshot(recovery.file))
         }
+        trace.phase = "workspace cleanup"
         assertTrue(root.listDirectoryEntries("restore-work-*").isEmpty())
     }
 }
 
+private fun diagnostic(failure: Throwable): String = buildString {
+    generateSequence(failure) { it.cause }.filterIsInstance<SQLException>().forEach {
+        appendLine("SQLite code=${it.errorCode} SQLState=${it.sqlState} message=${it.message}")
+    }
+    append(failure.stackTraceToString())
+}
+
+private class CrashTrace(mode: String, stop: String, round: Int) {
+    private val id = "journal=$mode stop=$stop round=$round"
+    private val file = Path("build/restore-diagnostics").createDirectories().resolve("$mode-$stop-$round.log")
+    var phase = "seed"
+    val context get() = "$id phase=$phase"
+
+    init { file.writeText("$id\n") }
+    fun log(line: String) = file.appendText("$context $line\n")
+}
+
 internal object RestoreChild {
-    @JvmStatic fun main(args: Array<String>) = runBlocking {
+    @JvmStatic fun main(args: Array<String>) {
+        try {
+            runBlocking { execute(args) }
+        } catch (failure: Throwable) {
+            System.err.println(diagnostic(failure))
+            throw failure
+        }
+    }
+
+    private suspend fun execute(args: Array<String>) {
+        println("child opening synthetic database for ${args[2]}")
         openDesktopStore(Path(args[0])).use { store ->
             if (args[2] == "CommitBusy") {
                 // In rollback mode a SHARED reader permits a RESERVED writer
@@ -198,6 +262,7 @@ internal object RestoreChild {
                 return@use
             }
             store.restoreHook = { step ->
+                println("child phase=$step")
                 if (step.name == args[2]) {
                     println("READY")
                     System.out.flush()

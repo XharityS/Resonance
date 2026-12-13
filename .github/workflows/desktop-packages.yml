@@ -27,11 +27,30 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Build MSI and run Desktop tests
+        env:
+          RESONANCE_CRASH_ROUNDS: '10'
         shell: pwsh
         run: |
           if ($env:WIX) { $env:PATH = "$(Join-Path $env:WIX 'bin');$env:PATH" }
           Get-Command candle.exe, light.exe
           .\gradlew.bat --no-daemon --continue :composeApp:desktopTest :composeApp:packageMsi
+      - name: Preserve Windows restore evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: restore-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          path: |
+            composeApp/build/restore-diagnostics/*.log
+            composeApp/build/test-results/desktopTest/*.xml
+            composeApp/build/reports/tests/desktopTest/
+      - name: Print failed restore traces
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem composeApp/build/restore-diagnostics/*.log -ErrorAction SilentlyContinue |
+            Where-Object { Select-String -Quiet -Pattern ' FAIL ' -Path $_.FullName } |
+            ForEach-Object { Get-Content $_.FullName }
       - name: Show packaging errors
         if: failure()
         shell: bash
