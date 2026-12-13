@@ -197,12 +197,16 @@ class RestoreTransactionTest {
         }
     }
 
+    // A separate JVM retains a read-only mapping but owns no SQLite locks.
+    // This makes the Windows WAL recovery condition independent of teardown timing.
+    @Test fun reopenWithMappedWalIndex() = interruption("WAL", "BeforeCommit", 1, holdMapping = true)
+
     @Test fun busyCommitIsReportedAsUncertainUntilRestart() = interruption("DELETE", "CommitBusy", 1)
 
-    private fun interruption(mode: String, stop: String, round: Int) {
-        val trace = CrashTrace(mode, stop, round)
+    private fun interruption(mode: String, stop: String, round: Int, holdMapping: Boolean = false) {
+        val trace = CrashTrace(mode, if (holdMapping) "Mapped-$stop" else stop, round)
         try {
-            libraries { runChild(mode, stop, trace) }
+            libraries { runChild(mode, stop, trace, holdMapping) }
             trace.log("PASS")
         } catch (failure: Throwable) {
             trace.log("FAIL ${diagnostic(failure)}")
@@ -210,7 +214,7 @@ class RestoreTransactionTest {
         }
     }
 
-    private suspend fun Libraries.runChild(mode: String, stop: String, trace: CrashTrace) {
+    private suspend fun Libraries.runChild(mode: String, stop: String, trace: CrashTrace, holdMapping: Boolean) {
         trace.phase = "journal"
         journal(live, mode)
         trace.phase = "snapshot A"
@@ -225,35 +229,40 @@ class RestoreTransactionTest {
         val args = root.resolve("child.args")
         args.writeText("-cp \"${cp.replace('\\', '/')}\"")
         val java = File(System.getProperty("java.home"), "bin/java").absolutePath
-        val process = ProcessBuilder(java, "@$args", RestoreChild::class.java.name,
-            live.toString(), backup.toString(), stop).redirectErrorStream(true).start()
+        val command = listOf(java, "@$args", RestoreChild::class.java.name)
+        var observer: Process? = null
         try {
-            trace.phase = "child barrier"
-            withTimeout(30000) {
-                val reader = process.inputStream.bufferedReader()
-                while (true) {
-                    if (reader.ready()) {
-                        val line = reader.readLine() ?: error("Child output closed before $stop")
-                        trace.log("child: $line")
-                        if (line == "READY") break
-                    } else {
-                        check(process.isAlive) { "Child exited before $stop" }
-                        yield()
-                    }
+            val writer = ProcessBuilder(command + listOf(live.toString(), backup.toString(), stop))
+                .redirectErrorStream(true).start()
+            try {
+                trace.awaitReady(writer, "writer")
+                if (holdMapping) {
+                    val index = live.resolveSibling(live.name + "-shm")
+                    check(index.fileSize() > 0)
+                    val reader = ProcessBuilder(command + listOf("map", index.toString()))
+                        .redirectErrorStream(true).start()
+                    observer = reader
+                    trace.awaitReady(reader, "observer")
                 }
+            } finally {
+                writer.destroyForcibly()
+                check(writer.waitFor(15, TimeUnit.SECONDS))
             }
+            trace.phase = "reopen live"
+            openDesktopStore(live).use { store ->
+                trace.phase = "verify live"
+                assertEquals(if (stop == "Committed") b else a, snapshot(live))
+                trace.phase = "discover recovery"
+                val recovery = store.recoveryInventory().copies.single()
+                trace.phase = "verify recovery"
+                assertEquals(a, snapshot(recovery.file))
+            }
+            if (holdMapping) check(observer?.isAlive == true)
         } finally {
-            process.destroyForcibly()
-            check(process.waitFor(15, TimeUnit.SECONDS))
-        }
-        trace.phase = "reopen live"
-        openDesktopStore(live).use { store ->
-            trace.phase = "verify live"
-            assertEquals(if (stop == "Committed") b else a, snapshot(live))
-            trace.phase = "discover recovery"
-            val recovery = store.recoveryInventory().copies.single()
-            trace.phase = "verify recovery"
-            assertEquals(a, snapshot(recovery.file))
+            observer?.let {
+                it.destroyForcibly()
+                check(it.waitFor(15, TimeUnit.SECONDS))
+            }
         }
         trace.phase = "workspace cleanup"
         assertTrue(root.listDirectoryEntries("restore-work-*").isEmpty())
@@ -273,6 +282,23 @@ private class CrashTrace(mode: String, stop: String, round: Int) {
     var phase = "seed"
     val context get() = "$id phase=$phase"
 
+    suspend fun awaitReady(process: Process, role: String) {
+        phase = "$role barrier"
+        withTimeout(30000) {
+            val reader = process.inputStream.bufferedReader()
+            while (true) {
+                if (reader.ready()) {
+                    val line = reader.readLine() ?: error("$role output closed before READY")
+                    log("$role: $line")
+                    if (line == "READY") break
+                } else {
+                    check(process.isAlive) { "$role exited before READY" }
+                    yield()
+                }
+            }
+        }
+    }
+
     init { file.writeText("$id\n") }
     fun log(line: String) = file.appendText("$context $line\n")
 }
@@ -288,6 +314,25 @@ internal object RestoreChild {
     }
 
     private suspend fun execute(args: Array<String>) {
+        if (args[0] == "map") {
+            java.nio.channels.FileChannel.open(Path(args[1])).use { channel ->
+                val mapping = channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, channel.size())
+                println("WAL index mapped read-only, bytes=${mapping.capacity()}")
+                println("READY")
+                System.out.flush()
+                System.`in`.read()
+                java.lang.ref.Reference.reachabilityFence(mapping)
+            }
+            return
+        }
+        sql(Path(args[0])).use { db ->
+            db.createStatement().use { st ->
+                st.executeQuery("SELECT sqlite_version()").use { rows ->
+                    check(rows.next())
+                    println("SQLite ${rows.getString(1)}")
+                }
+            }
+        }
         println("child opening synthetic database for ${args[2]}")
         openDesktopStore(Path(args[0])).use { store ->
             if (args[2] == "CommitBusy") {
