@@ -80,6 +80,29 @@ class RestoreControllerTest {
         }
     }
 
+    @Test fun unconfirmedRollbackNeverReportsAnUnchangedLibrary() = libraries {
+        openDesktopStore(live).use { store ->
+            coroutineScope {
+                val controller = AppController(store, this)
+                controller.awaitState { it.library is Load.Data }
+                controller.inspectBackup { backup.inputStream() }
+                controller.awaitState { it.restore is RestoreState.Review }
+                store.restoreHook = {
+                    if (it == RestoreStep.BeforeCommit) {
+                        store.driver.execute(null, "ROLLBACK", 0)
+                        throw IOException("rollback acknowledgement lost")
+                    }
+                }
+                controller.confirmRestore()
+                val state = controller.awaitState { it.restore == RestoreState.RollbackUnconfirmed }
+                assertIs<Load.Failed>(state.library)
+                assertEquals(1, state.revision)
+                controller.dismissRestore()
+                assertFailsWith<IllegalStateException> { store.allCount() }
+            }
+        }
+    }
+
     @Test fun cancelledCallerAtDispatcherReturnStillKnowsCommit() = libraries {
         val b = snapshot(backup)
         val attempt = RestoreAttempt()

@@ -79,9 +79,10 @@ primary-key order, including NULLs. No supplied DDL runs on the live database.
    it, force both directories where supported and reopen to verify. Windows
    JDK directory channels are unavailable. A failed operation stops replacement.
    A completed copy may remain even after a later failure.
-3. Replace and verify the live rows inside the original transaction. Before
-   commit an exception rolls back. An ambiguous commit error blocks new writes
-   and library reads until restart. Check the reopened library and retained
+3. Replace and verify the live rows inside the original transaction. Only the
+   SQLDelight afterRollback callback confirms that the driver completed rollback.
+   A missing rollback acknowledgement or an ambiguous commit blocks reads,
+   exports, recovery scans and writes on this store until restart. Check the reopened library and retained
    copies before deciding what to do. After commit, cache invalidation and
    the recorded outcome survive cancellation. A refresh or cleanup error
    calls for restart, without repeating the replacement. Language settings

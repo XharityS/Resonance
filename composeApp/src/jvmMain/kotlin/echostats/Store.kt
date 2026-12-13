@@ -32,7 +32,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
     @Volatile private var replacing = false
     private var needsRestart = false
 
-    // A failed END TRANSACTION can leave the connection in an open transaction.
+    // A failed COMMIT or ROLLBACK can leave the connection in an open transaction.
     // Do not show or export its potentially uncommitted view.
     private suspend fun <T> readStore(block: suspend () -> T) = withContext(worker) {
         check(!needsRestart)
@@ -49,7 +49,7 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
         }
     }
 
-    suspend fun recoveryInventory() = withContext(worker) {
+    suspend fun recoveryInventory() = readStore {
         if (path == null || open == null) RecoveryInventory(emptyList(), false)
         else restoreFiles.inventory(driver, coroutineContext::ensureActive)
     }
@@ -90,8 +90,8 @@ internal class Store(internal val driver: SqlDriver, private val path: Path? = n
                 }
                 checkNotNull(attempt.published)
             } finally {
-                if (attempt.status == CommitStatus.Committed || attempt.status == CommitStatus.Uncertain) {
-                    needsRestart = attempt.status == CommitStatus.Uncertain
+                if (attempt.status == CommitStatus.Committed || attempt.status.needsRestart) {
+                    needsRestart = attempt.status.needsRestart
                     generation++
                     invalidateHistory()
                 }

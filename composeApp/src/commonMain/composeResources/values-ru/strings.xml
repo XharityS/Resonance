@@ -242,4 +242,5 @@
     <string name="recovery_deleting">Удаляем локальную копию…</string>
     <string name="recovery_failed">Не удалось подтвердить удаление. Проверьте обновлённый список и права доступа.</string>
     <string name="recovery_issue">Некоторые копии не удалось проверить. Файлы могут оставаться на устройстве.</string>
+    <string name="restore_rollback_unknown">Не удалось подтвердить откат. Перезапустите Resonance и проверьте библиотеку и локальные копии перед продолжением.</string>
 </resources>

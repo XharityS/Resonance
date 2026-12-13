@@ -18,7 +18,9 @@ internal class RestoreCandidate(val workspace: RestoreWorkspace, val version: In
 }
 
 internal enum class RestoreStep { Read, Digest, Reserved, Sync, Published, Copy, BeforeCommit, Committed, Cleanup, Refresh }
-internal enum class CommitStatus { Unchanged, Reserving, Uncertain, Committed }
+internal enum class CommitStatus(val needsRestart: Boolean = false) {
+    Unchanged, ReservationFailed, RolledBack, RollbackUnconfirmed(true), CommitUnconfirmed(true), Committed
+}
 
 // Owned by the caller so prompt cancellation on dispatcher return cannot erase the outcome.
 internal class RestoreAttempt {
@@ -276,12 +278,19 @@ internal class RestoreFiles(private val active: Path, private val open: (Path) -
             EchoDatabase(staged.driver).historyQueries.transaction(noEnclosing = true) {
                 staged.driver.verifyAgainst(live)
                 require(digest(candidate.file) { checkpoint(RestoreStep.Digest) } == candidate.digest && standalone(candidate.file))
-                attempt.status = CommitStatus.Reserving
+                // Fail closed even if opening or ending the transaction throws.
+                // SQLDelight runs these hooks only after the driver acknowledges END/ROLLBACK.
+                attempt.status = CommitStatus.RollbackUnconfirmed
                 EchoDatabase(live).historyQueries.transaction(noEnclosing = true) {
+                    var reserved = false
+                    afterRollback {
+                        attempt.status = if (reserved) CommitStatus.RolledBack else CommitStatus.ReservationFailed
+                    }
+                    afterCommit { attempt.status = CommitStatus.Committed }
                     // Upgrade deferred BEGIN to a SQLite writer before reading any live row.
                     // All operations are synchronous on this transaction's driver thread.
                     live.execute(null, "UPDATE preference SET value=value WHERE 0", 0)
-                    attempt.status = CommitStatus.Unchanged
+                    reserved = true
                     checkpoint(RestoreStep.Reserved)
                     open(work.pending).use { snapshot ->
                         live.verifyAgainst(snapshot.driver)
@@ -292,9 +301,9 @@ internal class RestoreFiles(private val active: Path, private val open: (Path) -
                     publish(work.pending, live, attempt, checkpoint)
                     copyRows(staged.driver, live) { checkpoint(RestoreStep.Copy) }
                     checkpoint(RestoreStep.BeforeCommit)
-                    attempt.status = CommitStatus.Uncertain
+                    attempt.status = CommitStatus.CommitUnconfirmed
                 }
-                attempt.status = CommitStatus.Committed
+                check(attempt.status == CommitStatus.Committed)
                 checkpoint(RestoreStep.Committed)
             }
         }
@@ -308,6 +317,7 @@ internal sealed interface RestoreState {
     data class Review(val candidate: RestoreCandidate) : RestoreState
     data object Writing : RestoreState
     data object Busy : RestoreState
+    data object RollbackUnconfirmed : RestoreState
     data object Uncertain : RestoreState
     data object DeleteFailed : RestoreState
     data object Failed : RestoreState

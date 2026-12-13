@@ -75,7 +75,9 @@ class RestoreTransactionTest {
                     }
                 }
                 assertFails { store.restore(store.stageBackup { backup.inputStream() }, attempt) }
-                assertEquals(CommitStatus.Unchanged, attempt.status)
+                val expected = if (stop == RestoreStep.Read || stop == RestoreStep.Digest)
+                    CommitStatus.Unchanged else CommitStatus.RolledBack
+                assertEquals(expected, attempt.status)
                 assertEquals(derived, store.derived())
             }
             assertEquals(a, snapshot(live))
@@ -111,6 +113,54 @@ class RestoreTransactionTest {
         }
     }
 
+    @Test fun confirmedRollbackAllowsContinuedUse() = libraries {
+        val original = snapshot(live)
+        openDesktopStore(live).use { store ->
+            val attempt = RestoreAttempt()
+            val candidate = store.stageBackup { backup.inputStream() }
+            assertFailsWith<IOException> {
+                store.restore(candidate, attempt) { throw IOException("pre-commit failure") }
+            }
+            assertEquals(CommitStatus.RolledBack, attempt.status)
+            assertEquals(original, snapshot(live))
+            assertEquals(original, snapshot(store.recoveryInventory().copies.single().file))
+            store.savePreferences(mapOf("continued" to "yes"))
+            assertEquals("yes", store.preferences()["continued"])
+        }
+    }
+
+    @Test fun failedDriverRollbackBlocksStoreUntilReopen() = libraries {
+        val original = snapshot(live)
+        val attempt = RestoreAttempt()
+        openDesktopStore(live).use { store ->
+            store.derived()
+            val candidate = store.stageBackup { backup.inputStream() }
+            val error = assertFailsWith<SQLException> {
+                store.restore(candidate, attempt) {
+                    // Simulate SQLite automatically ending a transaction on I/O failure.
+                    // SQLDelight's subsequent ROLLBACK now fails on the actual JDBC connection.
+                    store.driver.execute(null, "ROLLBACK", 0)
+                    throw IOException("transaction already ended")
+                }
+            }
+            assertContains(error.message.orEmpty(), "no transaction is active")
+            assertEquals(CommitStatus.RollbackUnconfirmed, attempt.status)
+            assertFailsWith<IllegalStateException> { store.derived() }
+            assertFailsWith<IllegalStateException> { store.preferences() }
+            assertFailsWith<IllegalStateException> { store.recoveryInventory() }
+            assertFailsWith<IllegalStateException> { store.savePreferences(mapOf("bad" to "write")) }
+            assertFailsWith<IllegalStateException> { store.clear() }
+            assertFailsWith<IllegalStateException> { store.import(desktopImport(listOf(inputB))) }
+            assertFailsWith<IllegalStateException> { store.backup(root.resolve("unsafe.db")) }
+            assertFailsWith<IllegalStateException> { store.stageBackup { backup.inputStream() } }
+        }
+        openDesktopStore(live).use { reopened ->
+            assertEquals(original, snapshot(live))
+            assertEquals(original, snapshot(reopened.recoveryInventory().copies.single().file))
+            assertEquals(2L, reopened.allCount())
+        }
+    }
+
     @Test fun busyDatabaseLeavesConcurrentWriterAlone() = libraries {
         val a = snapshot(live)
         sql(live).use { other ->
@@ -119,7 +169,7 @@ class RestoreTransactionTest {
                 openDesktopStore(live).use { store ->
                     val attempt = RestoreAttempt()
                     assertFails { store.restore(store.stageBackup { backup.inputStream() }, attempt) }
-                    assertEquals(CommitStatus.Reserving, attempt.status)
+                    assertEquals(CommitStatus.ReservationFailed, attempt.status)
                     assertNull(attempt.published)
                 }
                 writer.execute("ROLLBACK")
@@ -251,7 +301,7 @@ internal object RestoreChild {
                         val error = runCatching { store.restore(store.stageBackup { Path(args[1]).inputStream() }, attempt) }
                             .exceptionOrNull()
                         check(error is SQLException && error.errorCode == 5)
-                        check(attempt.status == CommitStatus.Uncertain)
+                        check(attempt.status == CommitStatus.CommitUnconfirmed)
                         check(runCatching { store.clear() }.isFailure)
                         check(runCatching { store.allCount() }.isFailure)
                         println("READY")

@@ -182,16 +182,17 @@ internal class AppController(private val store: Store, private val scope: Corout
                 e
             }
             val result = when (attempt.status) {
-                CommitStatus.Unchanged -> RestoreState.Failed
-                CommitStatus.Reserving -> RestoreState.Busy
-                CommitStatus.Uncertain -> RestoreState.Uncertain
+                CommitStatus.Unchanged, CommitStatus.RolledBack -> RestoreState.Failed
+                CommitStatus.ReservationFailed -> RestoreState.Busy
+                CommitStatus.RollbackUnconfirmed -> RestoreState.RollbackUnconfirmed
+                CommitStatus.CommitUnconfirmed -> RestoreState.Uncertain
                 CommitStatus.Committed -> if (failure == null) RestoreState.Done else RestoreState.RefreshFailed
             }
             withContext(NonCancellable) {
                 runCatching { store.discardBackup(candidate) }
-                if (attempt.status == CommitStatus.Committed || attempt.status == CommitStatus.Uncertain) {
+                if (attempt.status == CommitStatus.Committed || attempt.status.needsRestart) {
                     mutable.update { AppState(revision = it.revision + 1, restore = RestoreState.Writing) }
-                    if (result == RestoreState.Uncertain) {
+                    if (attempt.status.needsRestart) {
                         mutable.update { it.copy(library = Load.Failed("Restart Resonance."), restore = result) }
                     } else try {
                         store.restoreHook(RestoreStep.Refresh)
@@ -203,7 +204,7 @@ internal class AppController(private val store: Store, private val scope: Corout
                     }
                 } else mutable.update { it.copy(restore = result) }
             }
-            if (result != RestoreState.Uncertain) refreshRecoveries()
+            if (!attempt.status.needsRestart) refreshRecoveries()
             if (failure is CancellationException) throw failure
         }
     }

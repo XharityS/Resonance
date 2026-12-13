@@ -242,4 +242,5 @@
     <string name="recovery_deleting">Deleting local copy…</string>
     <string name="recovery_failed">Could not confirm deletion. Check the refreshed list and file permissions.</string>
     <string name="recovery_issue">Some copies could not be verified. Files may still exist on this device.</string>
+    <string name="restore_rollback_unknown">Rollback could not be confirmed. Restart Resonance and check your library and recovery copies before continuing.</string>
 </resources>

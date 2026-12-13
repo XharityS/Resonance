@@ -185,6 +185,7 @@ internal fun RestoreDialog(state: RestoreState, controller: AppController) {
             else -> {
                 Txt(stringResource(when (state) {
                     RestoreState.Busy -> Res.string.restore_busy
+                    RestoreState.RollbackUnconfirmed -> Res.string.restore_rollback_unknown
                     RestoreState.Uncertain -> Res.string.restore_uncertain
                     RestoreState.DeleteFailed -> Res.string.recovery_failed
                     RestoreState.Done -> Res.string.restore_done
