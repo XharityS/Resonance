@@ -100,6 +100,8 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.sqlite.driver)
+                // Windows WAL recovery with an outstanding mapping of the shared index.
+                implementation(libs.sqlite.jdbc)
                 implementation(libs.jna)
             }
         }

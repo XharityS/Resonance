@@ -114,3 +114,18 @@ Desktop regression tests use independent writers and forced JVM termination
 before and after commit in DELETE and WAL modes. They also exercise a busy
 commit, injected I/O failures and cancellation. These do not simulate actual
 power loss or exhausting the device's storage.
+
+### Windows crash diagnostics
+
+The Desktop dependency on sqlite-jdbc 3.54.1.0 includes the
+[Windows WAL fix](https://github.com/sqlite/sqlite/commit/5ee733befea57e6a12943273fe98b4f3d722b8f6).
+When another mapping prevents truncation of the old WAL index, SQLite
+initializes its header under the exclusive shared-memory lock. Resonance
+does not edit sidecars or retry the failed open.
+
+Windows CI runs ten independent rounds of the four journal and commit
+boundary cases. Another test holds a read-only mapping of the synthetic
+index in an observer JVM through reopen. Every case must pass. Test XML,
+HTML and per-case traces are retained for 14 days. The trace records the
+engine version, journal, stop point, parent phase and child output. A failure
+also records the exception stack and available SQLite codes.

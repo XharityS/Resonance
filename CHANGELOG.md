@@ -19,6 +19,7 @@ Dates below reflect repository history, not published release dates. Versions be
 - Scale catalog bars by the selected numeric ranking measure.
 
 ### Fixed
+- Use the Desktop SQLite driver with the Windows fix for reopening a WAL database while its old shared index is still mapped.
 - Require driver confirmation of restore rollback. Block database access until restart if rollback cannot be confirmed.
 - Reserve the live SQLite writer through recovery publication and replacement. Distinguish failures before, during and after commit and require restart after an uncertain result.
 - Clarify that clearing history retains local recovery copies and exported backups.
