@@ -41,11 +41,12 @@ The application currently provides a subset of the full Resonance specification.
 - [x] Entity shares, contextual track runs and Journey page jumps.
 - [x] Filtered CSV and library coverage checks.
 
-### 0.4.1 — next development milestone
+### 0.4.1 — delivered features and follow-up checks
 
 - [x] Staged SQLite restore, transactional rollback tests and local recovery.
 - [x] Seven accent previews and language selection on Desktop and Android 13+.
 - [x] Desktop writer exclusion, process interruption tests and confirmed deletion of individual recovery copies.
+- [x] Confirm rollback through driver callbacks, isolate uncertain transactions, and verify Windows WAL recovery with the updated Desktop SQLite dependency.
 - [ ] Keep Android restore disabled until real SAF, API 26 and current API tests cover permissions, migration, interruption, recovery and restart. Check real storage exhaustion and power loss separately.
 - [x] [Inventory EchoUI dependencies and propose migration stages](ECHOUI_EXTRACTION.md).
 - [ ] Complete Russian localization and accessibility checks. Verify Android

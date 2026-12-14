@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.android.application) apply false
 }
 
-version = "0.4.0"
+version = "0.4.1"
 
 val appVersion = project.version.toString()
 val generatedVersion = layout.buildDirectory.dir("generated/echostatsVersion")
@@ -42,7 +42,7 @@ if (androidEnabled) {
             applicationId = "app.echostats"
             minSdk = 26
             targetSdk = 36
-            versionCode = 3
+            versionCode = 4
             versionName = project.version.toString()
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }

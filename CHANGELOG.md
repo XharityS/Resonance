@@ -8,6 +8,8 @@ Dates below reflect repository history, not published release dates. Versions be
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-14
+
 ### Added
 - Review and restore a SQLite backup on Desktop. Inspect and individually delete verified local recovery copies in Settings. Android restore remains disabled pending device verification.
 - Preview seven accent palettes in Appearance. Ocean, Amber, Slate and Teal join the existing presets.

@@ -1,6 +1,6 @@
 # Resonance
 
-**Desktop and Android · 0.4.0**
+**Desktop and Android · 0.4.1**
 
 Resonance is a local music analytics application for Spotify listening history. Import an export, explore listening time and patterns, and compare any two date ranges. The application stores history in SQLite on your device.
 
@@ -108,7 +108,7 @@ applies a global date filter. Choose All time to expand it again.
 Artist, track and album details compare listening with the selected history.
 Use the chart menu for duration, events or share of time. In Settings, open
 Library coverage to check metadata, valid Spotify links and known playback flags.
-On Desktop in the 0.4.1 development branch, Settings → Restore backup checks a SQLite
+On Desktop, Settings → Restore backup checks a SQLite
 backup and shows event and import counts before you confirm replacement.
 The previous database stays on this device, including after clearing the
 current history. Settings lists verified local copies by date and size.
